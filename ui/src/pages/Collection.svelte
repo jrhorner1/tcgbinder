@@ -141,8 +141,6 @@
 {#if key}
   <CardPage {key} />
 {:else}
-  <datalist id="tag-names">{#each app.filters?.tags || [] as t}<option value={t}></option>{/each}</datalist>
-
   <LostLots />
   {#each banners as l (l.id)}
     <div class="card-box notice lot-banner">

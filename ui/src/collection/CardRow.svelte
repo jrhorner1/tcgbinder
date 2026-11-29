@@ -1,4 +1,4 @@
-<!-- One card in the collection table: its row, and when opened (▸), a row for each
+<!-- One card in the collection table: its row, and (unless closed with ▾) a row for each
      group of its copies. Every copy cell is edited in place. On the card's row an edit
      changes all the copies shown; on a copy's row, just that group. -->
 <script lang="ts">

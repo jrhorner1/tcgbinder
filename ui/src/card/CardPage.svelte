@@ -125,7 +125,7 @@
           <button type="button" onclick={() => openAdd({ query: c.name, set: c.set })}>+ Add copies…</button>
         </div>
         <Table bind:cards shows={null} sort="" dir="asc" selection={new SvelteSet()} onsort={() => {}} onfilter={(name, v) => go("collection", { [name]: v })}
-          onopen={() => {}} openAll compact />
+          onopen={() => {}} compact />
         <div class="buttons">
           <p class="note">Each row is a group of copies alike in everything but how many. Change a cell and it's saved; Split moves a copy to a group of its own.</p>
           <div class="right">

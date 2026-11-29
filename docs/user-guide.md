@@ -49,9 +49,9 @@ as soon as the import finishes.
 - **Browse:** the collection is a table, like a spreadsheet: a row per card, with its
   picture, name, set and number, how many copies you have, their finish, condition,
   the purchase (lot) they came from, the price paid for each, tags, and what they're
-  worth. A card whose copies differ (two conditions, say) has a ▸: open it to see a
-  row for each group of copies (copies alike in every way: finish, condition, price
-  paid, date, lot and tags). **Columns…** chooses which columns show (Language is
+  worth. A card whose copies differ (two conditions, say) shows a row under it for
+  each group of copies (copies alike in every way: finish, condition, price paid,
+  date, lot and tags); ▾ closes them and ▸ opens them again. **Columns…** chooses which columns show (Language is
   off at first). The table scrolls within itself, so its headings and
   the Name column stay in view, and it stays quick however many cards you have.
 - **Changing cards:** every cell but Name, Set and Value changes right where it is:

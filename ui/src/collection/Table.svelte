@@ -1,9 +1,9 @@
-<!-- The collection table: a row per card (its copies under it when opened), edited in
+<!-- The collection table: a row per card (its groups of copies under it), edited in
      place like a spreadsheet. Only the rows in view are drawn, so a collection of any
      size scrolls smoothly. -->
 <script lang="ts">
   import { SvelteSet } from "svelte/reactivity";
-  import { api, gameAPI } from "../lib/app.svelte";
+  import { api, app, gameAPI } from "../lib/app.svelte";
   import { ask, openDialog } from "../lib/dialogs.svelte";
   import { fname, plural, usd } from "../lib/format";
   import type { Card } from "../lib/types";
@@ -13,7 +13,7 @@
   import { columns, shown } from "./columns.svelte";
   import { forget, rowsOf, said, saveEdits, split, splits, type Edit, type Fields, type Row, type RowActions } from "./edits.svelte";
 
-  let { cards = $bindable(), shows, sort, dir, selection, onsort, onfilter, onopen, openAll = false, compact = false }: {
+  let { cards = $bindable(), shows, sort, dir, selection, onsort, onfilter, onopen, compact = false }: {
     cards: Card[];
     /** Which of a card's rows the filters show (all when null). */
     shows: ((r: Row) => boolean) | null;
@@ -24,19 +24,16 @@
     onsort: (key: string) => void;
     onfilter: (name: "tags" | "lot", value: string) => void;
     onopen: (key: string) => void;
-    /** Show every card's copies (the card page). */
-    openAll?: boolean;
     /** Grow with the rows instead of scrolling (a few rows: the card page). */
     compact?: boolean;
   } = $props();
 
-  // The cards whose copies are shown under them.
-  const opened = new SvelteSet<string>();
-  $effect(() => { if (openAll) for (const c of cards) opened.add(c.key); });
+  // A card with several groups of copies shows them under it until it's closed (▾).
+  const closed = new SvelteSet<string>();
 
   const shownRows = (c: Card) => { const rs = rowsOf(c); return shows ? rs.filter(shows) : rs; };
   // A card with one group of copies has nothing to open: its own row is that group.
-  const isOpen = (c: Card) => opened.has(c.key) && shownRows(c).length > 1;
+  const isOpen = (c: Card) => !closed.has(c.key) && shownRows(c).length > 1;
   // The cards listed: with filters that pick copies (a finish, a tag…), a card whose
   // copies were all changed out of them drops out of the list.
   const matching = $derived.by(() => { void splits.version; return shows ? cards.filter((c) => shownRows(c).length > 0) : cards; });
@@ -104,7 +101,7 @@
         const copies = edits.reduce((n, e) => n + rowsOf(e.card).filter((r) => r.id in e.changed).reduce((m, r) => m + r.quantity, 0), 0);
         await saveEdits(edits, `Saved: ${label} on ${said(edits, copies)}.`, replace);
       },
-      split: (row) => { split(card, row); opened.add(card.key); }, // show both groups
+      split: (row) => { split(card, row); closed.delete(card.key); }, // show both groups
       async merge(row, into) {
         const { finish, condition, price_paid, acquired_date, lot, tags } = into;
         await saveEdits([{ card, changed: { [row.id]: { finish, condition, price_paid, acquired_date, lot, tags: [...tags] } } }],
@@ -162,6 +159,9 @@
   {/if}
 {/snippet}
 
+<!-- The tags already used, offered when adding one (TagsCell). -->
+<datalist id="tag-names">{#each app.filters?.tags || [] as t}<option value={t}></option>{/each}</datalist>
+
 <div class="table-scroll" class:compact bind:this={scroller} bind:clientHeight={viewH} onscroll={() => { scrollTop = scroller.scrollTop; }}>
   <table class="grid">
     <thead>
@@ -188,7 +188,7 @@
       {#each visible as card (card.key)}
         {@const rows = shownRows(card)}
         <CardRow {card} {rows} hidden={card.copy_count - rows.reduce((n, r) => n + r.quantity, 0)} open={isOpen(card)} selected={selection.has(card.key)}
-          ontoggle={() => (opened.has(card.key) ? opened.delete(card.key) : opened.add(card.key))}
+          ontoggle={() => (closed.has(card.key) ? closed.delete(card.key) : closed.add(card.key))}
           onselect={() => (selection.has(card.key) ? selection.delete(card.key) : selection.add(card.key))}
           act={actions(card)} />
       {/each}
