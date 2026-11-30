@@ -14,6 +14,7 @@ struct AddView: View {
   @State private var error: String?
   @State private var adding: CatalogCard?
   @State private var added: String?
+  @State private var scanning = false
 
   var body: some View {
     NavigationStack {
@@ -49,7 +50,11 @@ struct AddView: View {
       .listStyle(.plain)
       .navigationTitle(lot.map { "Add to \($0.name)" } ?? "Add a card")
       .navigationBarTitleDisplayMode(lot == nil ? .large : .inline)
-      .toolbar { if lot != nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } } }
+      .toolbar {
+        ToolbarItem(placement: .primaryAction) { Button { scanning = true } label: { Label("Scan", systemImage: "camera.viewfinder") } }
+        if lot != nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+      }
+      .fullScreenCover(isPresented: $scanning) { ScanView(lot: lots.first { $0.id == into } ?? lot) }
       .task(id: model.revision) {
         if let lot { into = lot.id } else { lots = (try? await model.core.get(model.gamePath("/lots"), as: [Lot].self)) ?? [] }
       }
