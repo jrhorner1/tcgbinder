@@ -14,7 +14,8 @@ struct TCGBinderApp: App {
             Tab("Home", systemImage: "house") { HomeView() }
             Tab("Cards", systemImage: "rectangle.stack") { CardsView() }
             Tab("Add", systemImage: "plus.circle") { AddView() }
-            Tab("Settings", systemImage: "gearshape") { SettingsView() }
+            Tab("Lots", systemImage: "shippingbox") { LotsView() }
+            Tab("More", systemImage: "ellipsis") { MoreView() }
           }
         } else if let failure = model.failure {
           ContentUnavailableView {

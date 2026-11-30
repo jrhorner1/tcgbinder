@@ -4,6 +4,11 @@ import SwiftUI
 
 struct AddView: View {
   @Environment(AppModel.self) private var model
+  @Environment(\.dismiss) private var dismiss
+  /// Opened from a lot's page: cards go into it.
+  var lot: Lot? = nil
+  @State private var into = ""
+  @State private var lots: [Lot] = []
   @State private var text = ""
   @State private var results: SearchResults?
   @State private var error: String?
@@ -13,6 +18,12 @@ struct AddView: View {
   var body: some View {
     NavigationStack {
       List {
+        if lot == nil && !lots.filter(\.open).isEmpty {
+          Picker("Bought", selection: $into) {
+            Text("On its own").tag("")
+            ForEach(lots.filter(\.open)) { l in Text("📦 \(l.name)").tag(l.id) }
+          }
+        }
         if let added { Text(added).foregroundStyle(.green) }
         if let results {
           ForEach(Array(results.cards.enumerated()), id: \.element.id) { i, c in
@@ -36,10 +47,15 @@ struct AddView: View {
         }
       }
       .listStyle(.plain)
-      .navigationTitle("Add a card")
+      .navigationTitle(lot.map { "Add to \($0.name)" } ?? "Add a card")
+      .navigationBarTitleDisplayMode(lot == nil ? .large : .inline)
+      .toolbar { if lot != nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } } }
+      .task(id: model.revision) {
+        if let lot { into = lot.id } else { lots = (try? await model.core.get(model.gamePath("/lots"), as: [Lot].self)) ?? [] }
+      }
       .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Card name")
       .onSubmit(of: .search) { Task { await search() } }
-      .sheet(item: $adding) { c in AddSheet(card: c) { message in added = message; Task { await search() } } }
+      .sheet(item: $adding) { c in AddSheet(card: c, lot: lots.first { $0.id == into } ?? lot) { message in added = message; Task { await search() } } }
     }
   }
 
@@ -57,6 +73,8 @@ struct AddSheet: View {
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   let card: CatalogCard
+  /// The open lot the copies go into (its price and date replace those here).
+  let lot: Lot?
   let done: (String) -> Void
   @State private var quantity = 1
   @State private var finish = ""
@@ -75,9 +93,12 @@ struct AddSheet: View {
           Picker("Condition", selection: $condition) {
             ForEach(["NM", "LP", "MP", "HP", "DMG"], id: \.self) { Text($0).tag($0) }
           }
-          TextField("Price paid each", text: $paid).keyboardType(.decimalPad)
+          if lot == nil { TextField("Price paid each", text: $paid).keyboardType(.decimalPad) }
         } footer: {
-          if let m = card.market?[finish], m > 0 { Text("Worth \(usd(m)) each") }
+          VStack(alignment: .leading) {
+            if let m = card.market?[finish], m > 0 { Text("Worth \(usd(m)) each") }
+            if let lot { Text("Into 📦 \(lot.name): it shares the lot's price and date.") }
+          }
         }
         if let error { Text(error).foregroundStyle(.red) }
       }
@@ -99,7 +120,7 @@ struct AddSheet: View {
     }
     let today = localDate(Date())
     let body = Body(card: card, quantity: quantity, finish: finish, condition: condition,
-                    price_paid: Double(paid.replacingOccurrences(of: ",", with: ".")) ?? 0, acquired_date: today, lot: "", tags: [])
+                    price_paid: Double(paid.replacingOccurrences(of: ",", with: ".")) ?? 0, acquired_date: today, lot: lot?.id ?? "", tags: [])
     do {
       try await model.core.send("POST", model.gamePath("/cards"), body)
       model.changed()

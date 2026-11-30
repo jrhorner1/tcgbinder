@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
   @Environment(AppModel.self) private var model
+  /// Shown inside More's navigation, so it needs no stack of its own.
+  var inMore = false
   @State private var folder: DataFolder?
   @State private var info: Info?
   @State private var picking = false
@@ -24,7 +26,10 @@ struct SettingsView: View {
   }
 
   var body: some View {
-    NavigationStack {
+    if inMore { form } else { NavigationStack { form } }
+  }
+
+  private var form: some View {
       Form {
         Section {
           if let folder {
@@ -68,7 +73,6 @@ struct SettingsView: View {
           ? "Moving takes your cards, price history and backups along."
           : "It has a collection of \(plural(p.contents.games.reduce(0) { $0 + $1.cards }, "unique card", "unique cards")). Your current collection stays where it is.")
       }
-    }
   }
 
   private func title(_ p: Pending) -> String { p.contents.games.isEmpty ? "Move your collection to \(p.shown)?" : "Use the collection in \(p.shown)?" }

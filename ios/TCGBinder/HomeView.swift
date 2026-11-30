@@ -14,7 +14,7 @@ struct HomeView: View {
         if let folder, folder.firstRun, (home?.cards ?? 0) == 0 {
           Section {
             Text("Your collection is kept on this device. To share it with your other devices, choose the folder they use (in iCloud Drive, say) in Settings.")
-            NavigationLink("Choose a folder…") { SettingsView() }
+            NavigationLink("Choose a folder…") { SettingsView(inMore: true) }
           } header: { Text("Welcome to TCG Binder") }
         }
         if let home {

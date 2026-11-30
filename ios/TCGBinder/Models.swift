@@ -157,7 +157,8 @@ struct Lot: Decodable, Identifiable, Hashable {
   let name: String
   let acquired_date: String
   let total_paid: Double
-  let note: String
+  /// Left out when empty.
+  let note: String?
   let open: Bool
   let split: String
   let count: JSONValue
