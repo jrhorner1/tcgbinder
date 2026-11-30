@@ -9,16 +9,17 @@ struct CardView: View {
   @State private var card: Card?
   @State private var error: String?
   @State private var saving = false
+  /// The group being edited (its index in `card.purchases`).
+  @State private var editing: EditedGroup?
+
+  struct EditedGroup: Identifiable { let index: Int; var id: Int { index } }
 
   var body: some View {
     List {
       if let card {
         Section {
-          AsyncImage(url: URL(string: card.image_uri)) { image in
-            image.resizable().aspectRatio(contentMode: .fit)
-          } placeholder: {
-            Color.secondary.opacity(0.15).aspectRatio(488.0 / 680.0, contentMode: .fit)
-          }
+          CardImage(url: URL(string: card.image_uri), fit: true)
+            .aspectRatio(488.0 / 680.0, contentMode: .fit)
           .frame(maxWidth: 300)
           .clipShape(RoundedRectangle(cornerRadius: 12))
           .frame(maxWidth: .infinity)
@@ -31,16 +32,23 @@ struct CardView: View {
           LabeledContent("Value", value: usd(card.market_value))
           LabeledContent("Price paid", value: usd(card.price_paid))
         }
-        Section("Copies") {
+        Section {
           ForEach(Array(card.purchases.enumerated()), id: \.offset) { i, p in
             GroupRow(purchase: p, quantity: Binding(get: { p.quantity }, set: { n in change(i) { $0.quantity = n } }))
+              .contentShape(Rectangle())
+              .onTapGesture { editing = EditedGroup(index: i) }
           }
           .onDelete { rows in remove(rows) }
-        }
+        } header: { Text("Copies") } footer: { Text("Tap a group to change it, sell from it, or split some copies off.") }
       } else if let error {
         Text(error).foregroundStyle(.red)
       } else {
         ProgressView()
+      }
+    }
+    .sheet(item: $editing) { e in
+      if let card, card.purchases.indices.contains(e.index) {
+        GroupEditor(card: card, index: e.index) { purchases in save(purchases) }
       }
     }
     .navigationTitle(card?.name ?? "")

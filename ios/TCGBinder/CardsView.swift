@@ -78,14 +78,8 @@ struct Thumb: View {
   var width: CGFloat = 34
 
   var body: some View {
-    AsyncImage(url: smallImage(uri)) { phase in
-      switch phase {
-      case .success(let image): image.resizable().aspectRatio(contentMode: .fill)
-      default: Color.secondary.opacity(0.15) // loading, or no picture
-
-      }
-    }
-    .frame(width: width, height: width * 680 / 488)
-    .clipShape(RoundedRectangle(cornerRadius: 3))
+    CardImage(url: smallImage(uri))
+      .frame(width: width, height: width * 680 / 488)
+      .clipShape(RoundedRectangle(cornerRadius: 3))
   }
 }

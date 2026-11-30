@@ -150,3 +150,31 @@ enum JSONValue: Codable, Hashable {
     }
   }
 }
+
+/// A lot: a bundle, box or other purchase of many cards at one price (GET /lots).
+struct Lot: Decodable, Identifiable, Hashable {
+  let id: String
+  let name: String
+  let acquired_date: String
+  let total_paid: Double
+  let note: String
+  let open: Bool
+  let split: String
+  let count: JSONValue
+  let entered: Int
+  let copies: Int
+  let cards: Int
+  let expected: Int?
+  let priceEach: Double?
+  let marketValue: Double
+}
+
+/// What the collection's filters can choose from (GET /filters); the app uses some.
+struct Filters: Decodable {
+  struct Set: Decodable, Hashable { let Code: String; let Label: String }
+  let sets: [Set]
+  let rarities: [String]
+  let finishes: [String]
+  let conditions: [String]
+  let tags: [String]
+}
