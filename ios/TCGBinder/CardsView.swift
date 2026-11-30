@@ -48,6 +48,7 @@ struct CardsList: View {
   @State private var selecting = false
   @State private var selected = Set<String>()
   @State private var bulk: BulkAction?
+  @State private var exported: URL?
 
   private let orders = [("name", "Name"), ("set", "Set (release)"), ("number", "Collector number"), ("price", "Price each"), ("value", "Value"),
                         ("gain", "Gain"), ("paid", "Price paid"), ("quantity", "How many"), ("acquired", "Acquired"), ("released", "Released"),
@@ -83,6 +84,10 @@ struct CardsList: View {
           Menu {
             Picker("Order", selection: $sort) { ForEach(orders, id: \.0) { Text($0.1).tag($0.0) } }
             Toggle("Highest or newest first", isOn: $descending)
+            Section {
+              Button("Export these as CSV") { Task { await exportShown() } }
+              Button("Valuation report of these") { Task { await exportShown("report") } }
+            }
           } label: { Label("Order", systemImage: "arrow.up.arrow.down") }
         }
         Button(selecting ? "Done" : "Select") { selecting.toggle(); selected.removeAll() }
@@ -106,12 +111,20 @@ struct CardsList: View {
     // The selection's actions take the tab bar's place, as in Photos.
     .toolbar(selecting ? .hidden : .visible, for: .tabBar)
     .sheet(isPresented: $filtering) { FilterSheet(filter: $filter) }
+    .sheet(item: $exported) { url in ShareSheet(url: url) }
     .sheet(item: $bulk) { action in BulkSheet(action: action, keys: Array(selected)) { selecting = false; selected.removeAll() } }
     .refreshable { await load() }
     .task(id: "\(model.revision)|\(text)|\(sort)|\(descending)|\(filter.query)") {
       try? await Task.sleep(for: .milliseconds(text.isEmpty ? 0 : 250)) // typing
       await load()
     }
+  }
+
+  /// Exports the cards shown (the same filters, and only the copies they pick).
+  private func exportShown(_ format: String = "csv") async {
+    var query = "q=\(q(text))&sort=\(sort)&dir=\(descending ? "desc" : "asc")"
+    if !filter.query.isEmpty { query += "&" + filter.query }
+    do { exported = try await saveExport(model: model, format: format, query: query) } catch { self.error = error.localizedDescription }
   }
 
   private func load() async {
