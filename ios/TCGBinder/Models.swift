@@ -143,11 +143,14 @@ struct SearchResults: Decodable {
 }
 
 struct DataFolder: Decodable {
+  struct Conflict: Decodable, Identifiable { let game: String; let name: String; let kind: String; let cards: Int?; var id: String { name } }
   let path: String
   let isDefault: Bool
   let defaultPath: String
   let fixed: Bool
   let firstRun: Bool
+  /// Copies a sync service kept when two devices saved at once.
+  let conflicts: [Conflict]?
 }
 
 struct FolderContents: Decodable {

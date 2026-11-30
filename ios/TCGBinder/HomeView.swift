@@ -23,6 +23,15 @@ struct HomeView: View {
             NavigationLink("Choose a folder…") { SettingsView(inMore: true) }
           } header: { Text("Welcome to TCG Binder") }
         }
+        ForEach(folder?.conflicts?.filter { $0.game == model.game } ?? []) { c in
+          Section {
+            Text("\(c.name) was saved by another device at the same time as this one." + (c.kind == "collection" ? " Merging adds its cards and copies to yours without counting any twice." : " Merging adds what only it has."))
+            HStack {
+              Button("Merge it") { Task { await settle(c, "merge") } }.buttonStyle(.borderedProminent)
+              Button("Discard it", role: .destructive) { Task { await settle(c, "discard") } }.buttonStyle(.bordered)
+            }
+          } header: { Text("Another device saved a different version of your \(c.kind)") }
+        }
         if let alerts = home?.alerts, !alerts.isEmpty {
           Section("Price alerts") {
             ForEach(alerts) { w in NavigationLink { WatchlistView() } label: { WatchRow(watch: w) } }
@@ -90,6 +99,10 @@ struct HomeView: View {
       folder = try? await model.core.get("/api/data-folder")
       error = nil
     } catch { self.error = error.localizedDescription }
+  }
+
+  private func settle(_ c: DataFolder.Conflict, _ what: String) async {
+    do { try await model.core.send("POST", model.gamePath("/conflicts/\(what)"), ["name": c.name]); model.changed() } catch { self.error = error.localizedDescription }
   }
 
   private func loadHistory() async {
