@@ -1,0 +1,16 @@
+[package]
+name = "tcgbinder-app"
+description = "Starting TCG Binder: its games, folders, settings and API, for every front end"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+tcgbinder-core.workspace = true
+tcgbinder-mtg.workspace = true
+tcgbinder-vision.workspace = true
+tcgbinder-api.workspace = true
+anyhow.workspace = true
+tracing.workspace = true

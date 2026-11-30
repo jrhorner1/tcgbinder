@@ -47,8 +47,12 @@ pub fn set_level(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Installs the global logger. Call it once, at startup.
+/// Installs the global logger, at startup. Called again (an app that reopens its data
+/// in the same process), it only changes the level: the first log file stays.
 pub fn setup(o: &Options) -> Result<()> {
+    if LEVEL.get().is_some() {
+        return set_level(&o.level);
+    }
     let (filter, handle) = reload::Layer::new(parse_level(&o.level)?);
     let file = match &o.file {
         Some(path) => {

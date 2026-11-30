@@ -1,0 +1,152 @@
+// What the API sends (docs/web-api.md), as the app reads it. Fields the app doesn't
+// show are left out; add them when a screen needs one.
+
+import Foundation
+
+struct Info: Decodable {
+  let name: String
+  let version: String
+}
+
+struct Home: Decodable {
+  let cards: Int
+  let uniqueCards: Int
+  let sets: Int
+  let pricePaid: Double
+  let marketValue: Double
+  let canLoadHistory: Bool?
+  /// The day price history was loaded, if it was.
+  let historyLoaded: String?
+}
+
+/// One purchase of a card: copies alike in everything but how many.
+struct Purchase: Codable, Hashable {
+  var finish: String
+  var condition: String
+  var quantity: Int
+  var price_paid: Double
+  var acquired_date: String
+  var lot: String
+  var tags: [String]
+  /// One copy's market price (sent by the server; not sent back).
+  var market: Double?
+
+  enum CodingKeys: String, CodingKey { case finish, condition, quantity, price_paid, acquired_date, lot, tags, market }
+
+  func encode(to e: Encoder) throws {
+    var c = e.container(keyedBy: CodingKeys.self)
+    try c.encode(finish, forKey: .finish)
+    try c.encode(condition, forKey: .condition)
+    try c.encode(quantity, forKey: .quantity)
+    try c.encode(price_paid, forKey: .price_paid)
+    try c.encode(acquired_date, forKey: .acquired_date)
+    try c.encode(lot, forKey: .lot)
+    try c.encode(tags, forKey: .tags)
+  }
+}
+
+/// A card you own (GET /cards, GET /card).
+struct Card: Decodable, Identifiable, Hashable {
+  let key: String
+  let id: String
+  let name: String
+  let set: String
+  let set_name: String
+  let collector_number: String
+  let rarity: String
+  let image_uri: String
+  let type_line: String?
+  let finishes: [String]
+  let copy_count: Int
+  let market_value: Double
+  let price_paid: Double
+  var purchases: [Purchase]
+}
+
+struct CardList: Decodable {
+  let cards: [Card]
+  let matched: Int
+  let cardCount: Int
+  let marketValue: Double
+  let pricePaid: Double
+}
+
+struct OneCard: Decodable { let card: Card }
+
+/// A catalog printing (a search result). Kept as it came, to send back when adding it.
+struct CatalogCard: Codable, Identifiable, Hashable {
+  let id: String
+  let name: String
+  let set: String
+  let set_name: String
+  let collector_number: String
+  let image_uri: String
+  let finishes: [String]
+  let market: [String: Double]?
+  /// The whole object, sent back with POST /cards.
+  var raw: [String: JSONValue] = [:]
+
+  enum CodingKeys: String, CodingKey { case id, name, set, set_name, collector_number, image_uri, finishes, market }
+
+  init(from d: Decoder) throws {
+    let c = try d.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try c.decode(String.self, forKey: .name)
+    set = try c.decode(String.self, forKey: .set)
+    set_name = try c.decode(String.self, forKey: .set_name)
+    collector_number = try c.decode(String.self, forKey: .collector_number)
+    image_uri = try c.decodeIfPresent(String.self, forKey: .image_uri) ?? ""
+    finishes = try c.decodeIfPresent([String].self, forKey: .finishes) ?? []
+    market = try c.decodeIfPresent([String: Double].self, forKey: .market)
+    raw = try [String: JSONValue](from: d)
+  }
+
+  func encode(to e: Encoder) throws { try raw.encode(to: e) }
+}
+
+struct SearchResults: Decodable {
+  let cards: [CatalogCard]
+  let owned: [Int]
+}
+
+struct DataFolder: Decodable {
+  let path: String
+  let isDefault: Bool
+  let defaultPath: String
+  let fixed: Bool
+  let firstRun: Bool
+}
+
+struct FolderContents: Decodable {
+  struct Game: Decodable { let id: String; let cards: Int }
+  let exists: Bool
+  let writable: Bool
+  let games: [Game]
+}
+
+/// Any JSON value, to pass objects through unchanged.
+enum JSONValue: Codable, Hashable {
+  case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null
+
+  init(from d: Decoder) throws {
+    let c = try d.singleValueContainer()
+    if c.decodeNil() { self = .null }
+    else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+    else if let n = try? c.decode(Double.self) { self = .number(n) }
+    else if let s = try? c.decode(String.self) { self = .string(s) }
+    else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+    else { self = .object(try c.decode([String: JSONValue].self)) }
+  }
+
+  func encode(to e: Encoder) throws {
+    var c = e.singleValueContainer()
+    switch self {
+    case .string(let s): try c.encode(s)
+    case .number(let n): try c.encode(n)
+    case .bool(let b): try c.encode(b)
+    case .object(let o): try c.encode(o)
+    case .array(let a): try c.encode(a)
+    case .null: try c.encodeNil()
+    }
+  }
+}

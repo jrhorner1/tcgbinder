@@ -4508,6 +4508,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tcgbinder-api",
+ "tcgbinder-app",
  "tcgbinder-core",
  "tcgbinder-mtg",
  "tcgbinder-vision",
@@ -4534,6 +4535,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tcgbinder-app"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tcgbinder-api",
+ "tcgbinder-core",
+ "tcgbinder-mtg",
+ "tcgbinder-vision",
+ "tracing",
+]
+
+[[package]]
 name = "tcgbinder-core"
 version = "0.1.0"
 dependencies = [
@@ -4545,6 +4558,20 @@ dependencies = [
  "tempfile",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "tcgbinder-ffi"
+version = "0.1.0"
+dependencies = [
+ "http",
+ "serde_json",
+ "tcgbinder-api",
+ "tcgbinder-app",
+ "tcgbinder-core",
+ "tcgbinder-mtg",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]
