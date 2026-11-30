@@ -17,6 +17,8 @@ struct Home: Decodable {
   let canLoadHistory: Bool?
   /// The day price history was loaded, if it was.
   let historyLoaded: String?
+  /// Watches whose alert went off.
+  let alerts: [Watch]?
 }
 
 /// One purchase of a card: copies alike in everything but how many.
@@ -178,4 +180,47 @@ struct Filters: Decodable {
   let finishes: [String]
   let conditions: [String]
   let tags: [String]
+}
+
+/// A list's totals (GET /lists).
+struct ListSummary: Decodable, Identifiable, Hashable {
+  let id: String
+  let name: String
+  let notes: String?
+  let remove_owned: Bool?
+  let entries: Int
+  let cards: Int
+  let owned: Int
+  let missing: Int
+  let marketValue: Double
+  let missingCost: Double
+}
+
+/// One entry of a list (GET /lists?id=); `index` is its place in the list.
+struct ListEntry: Decodable, Identifiable {
+  let index: Int
+  let card: CatalogCard
+  let quantity: Int
+  let any_printing: Bool
+  let finish: String
+  let owned: Int
+  let price: Double?
+  var id: Int { index }
+}
+
+/// A watched card (GET /watchlist, Home's alerts).
+struct Watch: Decodable, Identifiable {
+  struct Rule: Codable, Hashable { var kind: String; var value: Double }
+  struct Triggered: Decodable { let date: String; let price: Double }
+  let key: String
+  let card: CatalogCard
+  let finish: String
+  let baseline: Double?
+  let baseline_date: String?
+  let rule: Rule
+  let triggered: Triggered?
+  let price: Double?
+  let change: Double?
+  let changePercent: Double?
+  var id: String { key }
 }

@@ -11,6 +11,10 @@ struct CardView: View {
   @State private var saving = false
   /// The group being edited (its index in `card.purchases`).
   @State private var editing: EditedGroup?
+  /// The card as the catalog has it, for watching it or putting it on a list.
+  @State private var catalog: CatalogCard?
+  @State private var watching = false
+  @State private var listing = false
 
   struct EditedGroup: Identifiable { let index: Int; var id: Int { index } }
 
@@ -32,6 +36,12 @@ struct CardView: View {
           LabeledContent("Value", value: usd(card.market_value))
           LabeledContent("Price paid", value: usd(card.price_paid))
         }
+        if catalog != nil {
+          Section {
+            Button("Watch its price…") { watching = true }
+            Button("Add to a list…") { listing = true }
+          }
+        }
         Section {
           ForEach(Array(card.purchases.enumerated()), id: \.offset) { i, p in
             GroupRow(purchase: p, quantity: Binding(get: { p.quantity }, set: { n in change(i) { $0.quantity = n } }))
@@ -51,6 +61,8 @@ struct CardView: View {
         GroupEditor(card: card, index: e.index) { purchases in save(purchases) }
       }
     }
+    .sheet(isPresented: $watching) { if let catalog { WatchSheet(card: catalog) } }
+    .sheet(isPresented: $listing) { if let catalog { AddToListSheet(card: catalog) { _ in } } }
     .navigationTitle(card?.name ?? "")
     .navigationBarTitleDisplayMode(.inline)
     .disabled(saving)
@@ -61,6 +73,8 @@ struct CardView: View {
     do {
       card = try await model.core.get(model.gamePath("/card?key=\(q(key))"), as: OneCard.self).card
       error = nil
+      struct Catalog: Decodable { let card: CatalogCard }
+      if catalog == nil, let id = card?.id { catalog = try? await model.core.get(model.gamePath("/catalog?id=\(q(id))"), as: Catalog.self).card }
     } catch { self.error = error.localizedDescription }
   }
 

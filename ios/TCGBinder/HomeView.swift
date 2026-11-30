@@ -17,6 +17,11 @@ struct HomeView: View {
             NavigationLink("Choose a folder…") { SettingsView(inMore: true) }
           } header: { Text("Welcome to TCG Binder") }
         }
+        if let alerts = home?.alerts, !alerts.isEmpty {
+          Section("Price alerts") {
+            ForEach(alerts) { w in NavigationLink { WatchlistView() } label: { WatchRow(watch: w) } }
+          }
+        }
         if let home {
           Section {
             LabeledContent("Cards", value: home.cards.formatted())

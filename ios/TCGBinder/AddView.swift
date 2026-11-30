@@ -7,6 +7,10 @@ struct AddView: View {
   @Environment(\.dismiss) private var dismiss
   /// Opened from a lot's page: cards go into it.
   var lot: Lot? = nil
+  /// Opened from a list's page: cards go on it instead of into the collection.
+  var listID: String? = nil
+  @State private var listing: CatalogCard?
+  @State private var watching: CatalogCard?
   @State private var into = ""
   @State private var lots: [Lot] = []
   @State private var text = ""
@@ -19,7 +23,7 @@ struct AddView: View {
   var body: some View {
     NavigationStack {
       List {
-        if lot == nil && !lots.filter(\.open).isEmpty {
+        if lot == nil && listID == nil && !lots.filter(\.open).isEmpty {
           Picker("Bought", selection: $into) {
             Text("On its own").tag("")
             ForEach(lots.filter(\.open)) { l in Text("📦 \(l.name)").tag(l.id) }
@@ -28,7 +32,7 @@ struct AddView: View {
         if let added { Text(added).foregroundStyle(.green) }
         if let results {
           ForEach(Array(results.cards.enumerated()), id: \.element.id) { i, c in
-            Button { adding = c } label: {
+            Button { if listID != nil { listing = c } else { adding = c } } label: {
               HStack(spacing: 12) {
                 Thumb(uri: c.image_uri)
                 VStack(alignment: .leading, spacing: 2) {
@@ -40,6 +44,10 @@ struct AddView: View {
                 if owned > 0 { Text("own \(owned)").font(.caption).foregroundStyle(.secondary) }
               }
             }
+            .contextMenu {
+              Button("Add to a list…") { listing = c }
+              Button("Watch its price…") { watching = c }
+            }
           }
         } else if let error {
           Text(error).foregroundStyle(.red)
@@ -48,11 +56,13 @@ struct AddView: View {
         }
       }
       .listStyle(.plain)
-      .navigationTitle(lot.map { "Add to \($0.name)" } ?? "Add a card")
-      .navigationBarTitleDisplayMode(lot == nil ? .large : .inline)
+      .navigationTitle(lot.map { "Add to \($0.name)" } ?? (listID != nil ? "Add to the list" : "Add a card"))
+      .navigationBarTitleDisplayMode(lot == nil && listID == nil ? .large : .inline)
+      .sheet(item: $listing) { c in AddToListSheet(card: c, listID: listID) { message in added = message } }
+      .sheet(item: $watching) { c in WatchSheet(card: c) }
       .toolbar {
         ToolbarItem(placement: .primaryAction) { Button { scanning = true } label: { Label("Scan", systemImage: "camera.viewfinder") } }
-        if lot != nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        if lot != nil || listID != nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
       }
       .fullScreenCover(isPresented: $scanning) { ScanView(lot: lots.first { $0.id == into } ?? lot) }
       .task(id: model.revision) {
