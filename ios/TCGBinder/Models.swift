@@ -19,6 +19,37 @@ struct Home: Decodable {
   let historyLoaded: String?
   /// Watches whose alert went off.
   let alerts: [Watch]?
+  let pricePaidUnknown: Int?
+  let unpriced: Int?
+  let realisedThisYear: Double?
+  let hasSales: Bool?
+  let bySet: [SetSummary]?
+  let topCards: [CatalogCard]?
+  let chart: Chart?
+  let historyInfo: String?
+
+  struct Point: Decodable, Identifiable { let date: String; let value: Double; var id: String { date } }
+  struct Chart: Decodable {
+    let range: String
+    let marketValue: [Point]
+    let pricePaid: [Point]
+    let estimate: [Point]
+  }
+}
+
+/// One set's part of the collection (Home's `bySet`).
+struct SetSummary: Decodable, Identifiable {
+  let Code: String
+  let Name: String
+  let Released: String?
+  let Collected: Int
+  let Size: Int
+  let Cards: Int
+  let UniqueCards: Int
+  /// 0–1, or -1 when the set's size isn't known.
+  let Completion: Double
+  let MarketValue: Double
+  var id: String { Code }
 }
 
 /// One purchase of a card: copies alike in everything but how many.

@@ -16,10 +16,12 @@ struct CardFilter: Equatable {
   var anyTag = false
   var priceMin = "", priceMax = ""
   var unpriced = false, noPricePaid = false, untagged = false
+  /// Other filters by their GET /cards parameter (Statistics' rows: language, colour…).
+  var extra: [String: String] = [:]
 
   var active: Int {
     [set, rarity, finish, condition, lot, priceMin, priceMax].filter { !$0.isEmpty }.count + (tags.isEmpty ? 0 : 1)
-      + [unpriced, noPricePaid, untagged].filter { $0 }.count
+      + [unpriced, noPricePaid, untagged].filter { $0 }.count + extra.count
   }
 
   var query: String {
@@ -31,6 +33,7 @@ struct CardFilter: Equatable {
     if unpriced { p.append("unpriced=1") }
     if noPricePaid { p.append("no_price_paid=1") }
     if untagged { p.append("untagged=1") }
+    for (k, v) in extra.sorted(by: { $0.key < $1.key }) { p.append("\(q(k))=\(q(v))") }
     return p.joined(separator: "&")
   }
 }
