@@ -11,6 +11,7 @@
   import GlobalSearch from "./components/GlobalSearch.svelte";
   import Icon, { type IconName } from "./components/Icon.svelte";
   import Backups from "./pages/Backups.svelte";
+  import Browse from "./pages/Browse.svelte";
   import Collection from "./pages/Collection.svelte";
   import Home from "./pages/Home.svelte";
   import Import from "./pages/Import.svelte";
@@ -28,12 +29,14 @@
   // Each page is given the address's parameters (most ignore them).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const PAGES: Record<string, Component<any>> = {
-    home: Home, collection: Collection, missing: Missing, search: Search, lists: Lists, tools: Tools, import: Import,
+    home: Home, collection: Collection, browse: Browse, missing: Missing, search: Search, lists: Lists, tools: Tools, import: Import,
     backups: Backups, tags: Tags, stats: Stats, sealed: Sealed, watchlist: Watchlist, settings: SettingsPage, scan: Scan,
   };
   // Which navigation item is lit for a page that has none of its own.
   const UNDER: Record<string, string> = { import: "tools", backups: "tools", watchlist: "tools", sealed: "tools", tags: "tools", missing: "collection", scan: "collection", search: "collection" };
-  const NAV: [string, IconName, string][] = [["home", "home", "Home"], ["collection", "cards", "Collection"], ["stats", "stats", "Statistics"],
+  // The phone's tab bar has no Browse: Cards is lit for it.
+  const TAB: Record<string, string> = { browse: "collection" };
+  const NAV: [string, IconName, string][] = [["home", "home", "Home"], ["collection", "cards", "Collection"], ["browse", "browse", "Browse"], ["stats", "stats", "Statistics"],
     ["lists", "lists", "Lists"], ["tools", "tools", "Tools"], ["settings", "settings", "Settings"]];
 
   let ready = $state(false);
@@ -55,6 +58,7 @@
   const view = $derived(route.view in PAGES ? route.view : "home");
   const Page = $derived(PAGES[view]);
   const lit = $derived(UNDER[view] || view);
+  const tab = $derived(TAB[lit] || lit);
 
   // Background work (the daily price refresh, a change on another device) changes the
   // data; the page shown refreshes unless the user is in the middle of something.
@@ -166,12 +170,12 @@
       </footer>
     </div>
     <nav class="tabbar" aria-label="Main">
-      <a href="#/home" class:active={lit === "home"}><Icon name="home" />Home</a>
-      <a href="#/collection" class:active={lit === "collection"}><Icon name="cards" />Cards</a>
+      <a href="#/home" class:active={tab === "home"}><Icon name="home" />Home</a>
+      <a href="#/collection" class:active={tab === "collection"}><Icon name="cards" />Cards</a>
       <a href="#/add" onclick={(e) => { e.preventDefault(); openAdd(); }}><Icon name="add" />Add</a>
-      <a href="#/lists" class:active={lit === "lists"}><Icon name="lists" />Lists</a>
-      <a href="#/tools" class:active={lit === "tools" || lit === "stats"}><Icon name="tools" />Tools</a>
-      <a href="#/settings" class:active={lit === "settings"}><Icon name="settings" />Settings</a>
+      <a href="#/lists" class:active={tab === "lists"}><Icon name="lists" />Lists</a>
+      <a href="#/tools" class:active={tab === "tools" || tab === "stats"}><Icon name="tools" />Tools</a>
+      <a href="#/settings" class:active={tab === "settings"}><Icon name="settings" />Settings</a>
     </nav>
   </div>
   {#each dialogs as d (d.id)}

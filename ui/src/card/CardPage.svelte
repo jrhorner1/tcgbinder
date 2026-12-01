@@ -16,8 +16,16 @@
   import AddToList from "./AddToList.svelte";
   import Printings from "./Printings.svelte";
   import WatchDialog from "./WatchDialog.svelte";
+  import CardViewer from "./CardViewer.svelte";
+  import FlipCard from "../components/FlipCard.svelte";
 
-  let { key }: { key: string } = $props();
+  /** `back`: where the Back link goes, when the page isn't over the collection
+   *  (Browse's set). */
+  let { key, back }: { key: string; back?: { label: string; close: () => void } } = $props();
+  // The picture turned over, and open full screen.
+  let flipped = $state(false);
+  let viewing = $state(false);
+  $effect(() => { void key; flipped = false; });
 
   interface CardInfo { card: Card; raw: unknown; details: { Label: string; Value: string }[]; link: { url: string; label: string }; others: Card[] }
   let info = $state<CardInfo | null>(null);
@@ -48,7 +56,10 @@
   const c = $derived(cards[0] || info?.card);
   $effect(() => { if (owned && info && !cards.length) close(); });
 
-  function close() { const p = params(); p.delete("key"); go("collection", p); }
+  function close() {
+    if (back) { back.close(); return; }
+    const p = params(); p.delete("key"); go("collection", p);
+  }
   const open = (k: string) => { const p = params(); p.set("key", k); go("collection", p); };
 
   async function remove() {
@@ -72,11 +83,18 @@
   {@const g = c.market_value && c.price_paid ? gain(c.price_paid, c.market_value) : null}
   {@const market = Object.entries(c.market || {}).sort((a, b) => rank(a[0]) - rank(b[0])).map(([k, v]) => `${usd(v)} ${fname(k)}`).join(" · ")}
   <div class="detail card-page">
-    <button type="button" class="link back-link" onclick={close}>← Collection</button>
+    <button type="button" class="link back-link" onclick={close}>{back?.label || "← Collection"}</button>
     <div class="detail-body">
       <div class="image">
         {#if app.settings?.show_images && c.image_uri}
-          <img class="cardimg" src={c.image_uri} alt={c.name} loading="lazy" />
+          <button type="button" class="cardimg" title="Turn it over" onclick={() => (flipped = !flipped)}>
+            <FlipCard uri={c.image_uri} name={c.name} {flipped} />
+          </button>
+          <p class="pic-buttons">
+            <button type="button" onclick={() => (flipped = !flipped)}>Turn over</button>
+            <button type="button" onclick={() => (viewing = true)}>Look closer</button>
+          </p>
+          {#if viewing}<CardViewer uri={c.image_uri} name={c.name} bind:flipped onclose={() => (viewing = false)} />{/if}
         {:else if !app.settings?.show_images}
           <div class="cardimg off">Card images are off (Settings)</div>
         {/if}
@@ -161,18 +179,20 @@
     gap: 20px;
     grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
   }
-  .cardimg { 
+  .cardimg {
     width: 100%;
     max-width: 350px;
     margin-inline: auto;
-    aspect-ratio: 488 / 680; 
-    border-radius: 2cqw;
-    overflow: hidden;
-    background: var(--panel-2); 
-    object-fit: contain; 
-    display: block; 
+    aspect-ratio: 488 / 680;
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    perspective: 1600px;
   }
-  .cardimg.off { 
+  .pic-buttons { display: flex; gap: 6px; justify-content: center; margin: 10px 0 0; }
+  .cardimg.off {
+    background: var(--panel-2);
     display: flex; 
     align-items: center; 
     justify-content: center; 

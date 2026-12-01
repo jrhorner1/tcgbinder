@@ -1,5 +1,6 @@
 <!-- The Collection page: unfinished lots, a lot's or set's panel when filtered to one,
-     the filters, and the table of cards (or, with ?key=, one card's page). -->
+     the filters, and the cards as a table, thumbnails or a carousel (or, with ?key=,
+     one card's page). -->
 <script lang="ts" module>
   import { SvelteSet } from "svelte/reactivity";
   // Ticked cards, per game. Ticks stay while filters hide the cards, so a selection
@@ -24,6 +25,10 @@
   import Table from "../collection/Table.svelte";
   import { columns, toggle } from "../collection/columns.svelte";
   import type { Row } from "../collection/edits.svelte";
+  import CardGrid from "../components/CardGrid.svelte";
+  import Carousel from "../components/Carousel.svelte";
+  import ViewChoice from "../components/ViewChoice.svelte";
+  import { savedView, saveView, type ViewCard } from "../lib/views";
 
   let { params }: { params: URLSearchParams } = $props();
 
@@ -49,6 +54,19 @@
   let scrolled = $state(false);
   // The table fills the window under the selection bar (which sticks under the top bar).
   let selbarHeight = $state(50);
+
+  // How the cards are shown, kept in the browser. Thumbnails and the carousel need
+  // card images (Settings); without them it's the table.
+  const VIEWS = [["table", "Table"], ["grid", "Thumbnails"], ["carousel", "Carousel"]] as [View, string][];
+  type View = "table" | "grid" | "carousel";
+  let view = $state<View>(savedView("cards", ["table", "grid", "carousel"], "table"));
+  $effect(() => { saveView("cards", view); });
+  const shown = $derived<View>(app.settings?.show_images ? view : "table");
+  const pictures = $derived(cards.map((c): ViewCard => ({
+    key: c.key, name: c.name, set: c.set, set_name: c.set_name, collector_number: c.collector_number, image_uri: c.image_uri,
+    detail: `${c.market_value ? usd(c.market_value) : "no price"} · ${plural(c.copy_count, "copy", "copies")}`,
+    badge: c.copy_count > 1 ? `×${c.copy_count}` : undefined,
+  })));
 
   // Load the cards whenever the filters change or the data changes elsewhere.
   $effect(() => {
@@ -173,22 +191,29 @@
 
       <div class="selbar" class:ticked={selection.size > 0} bind:clientHeight={selbarHeight}>
         <span class="count">
-          {#if selection.size}
+          {#if shown === "grid"}
+            Click a card to open it
+          {:else if shown === "carousel"}
+            Click the middle card to turn it over
+          {:else if selection.size}
             {plural(selection.size, "card", "cards")} ticked{hiddenTicks ? ` (${hiddenTicks} hidden by filters)` : ""} — editing a ticked card's row changes them all
           {:else}
             Click a cell to change it · tick cards to change them together
           {/if}
         </span>
-        <button type="button" disabled={!cards.length} onclick={() => cards.forEach((c) => selection.add(c.key))}>
-          {cards.length > 1 ? `Select all ${cards.length.toLocaleString()}` : "Select all"}
-        </button>
-        <button type="button" disabled={!selection.size} onclick={() => selection.clear()}>Clear</button>
-        <button type="button" class="danger-text" disabled={!selection.size} onclick={deleteTicked}>Delete…</button>
+        {#if shown === "table"}
+          <button type="button" disabled={!cards.length} onclick={() => cards.forEach((c) => selection.add(c.key))}>
+            {cards.length > 1 ? `Select all ${cards.length.toLocaleString()}` : "Select all"}
+          </button>
+          <button type="button" disabled={!selection.size} onclick={() => selection.clear()}>Clear</button>
+          <button type="button" class="danger-text" disabled={!selection.size} onclick={deleteTicked}>Delete…</button>
+        {/if}
         <span class="grow"></span>
+        {#if app.settings?.show_images}<ViewChoice bind:value={view} choices={VIEWS} />{/if}
         <select aria-label="Sort by" value={data.sort} onchange={(e) => { const by = e.currentTarget.value; nav((p) => { p.set("sort", by); p.set("dir", ASCENDING_FIRST.includes(by) ? "asc" : "desc"); }, true); }}>
           {#each SORTS as [v, label]}<option value={v}>Sort: {label}</option>{/each}
         </select>
-        <div class="columns-menu">
+        {#if shown === "table"}<div class="columns-menu">
           <button type="button" aria-expanded={showColumns} onclick={() => (showColumns = !showColumns)}>Columns…</button>
           {#if showColumns}
             <div class="menu" role="group" aria-label="Columns shown">
@@ -197,11 +222,17 @@
               {/each}
             </div>
           {/if}
-        </div>
+        </div>{/if}
       </div>
 
-      <Table bind:this={table} bind:cards {shows} sort={data.sort} dir={data.dir} {selection} onsort={sortBy} onfilter={filterBy}
-        onopen={(k) => nav((p) => p.set("key", k))} />
+      {#if shown === "grid"}
+        <CardGrid cards={pictures} onopen={(k) => nav((p) => p.set("key", k))} />
+      {:else if shown === "carousel"}
+        {#if cards.length}<Carousel cards={pictures} onopen={(k) => nav((p) => p.set("key", k))} />{:else}<p class="muted">No cards to show.</p>{/if}
+      {:else}
+        <Table bind:this={table} bind:cards {shows} sort={data.sort} dir={data.dir} {selection} onsort={sortBy} onfilter={filterBy}
+          onopen={(k) => nav((p) => p.set("key", k))} />
+      {/if}
     {:else if !error}
       <p class="muted">Loading…</p>
     {/if}
