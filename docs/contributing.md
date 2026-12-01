@@ -152,7 +152,7 @@ type) that holds it.
 | `crates/mtg/src/scan.rs`, `crates/vision/` | Reading a card from a photo | You change scanning |
 | `crates/mtg/src/testing.rs` | Fake Scryfall and MTGJSON servers for tests | A test needs another fake answer |
 | `src-tauri/src/main.rs` | Command-line flags | You add a flag |
-| `src-tauri/src/lib.rs` | The desktop and iPhone app: folders, logging, the window, the `tcgb://` scheme | You change how the app starts |
+| `src-tauri/src/lib.rs` | The desktop app: folders, logging, the window, the `tcgb://` scheme | You change how the app starts |
 | `src-tauri/src/web.rs` | The `--web` server | You change the web server |
 
 ## 4. How a click becomes a saved change
@@ -170,8 +170,8 @@ table.
    `api("PUT", gameAPI("/card?key=<printing ID>"), { purchases })`. `api()` in
    `ui/src/lib/app.svelte.ts` sends it with the `X-TCGBinder-Client` header, which
    every change needs.
-3. **The route.** On the desktop and iPhone the request goes through the `tcgb://`
-   scheme; with `--web` through HTTP. Either way it reaches `Api::handle` in
+3. **The route.** On the desktop the request goes through the `tcgb://` scheme; on the
+   iPhone through `crates/ffi`; with `--web` through HTTP. Either way it reaches `Api::handle` in
    `crates/api/src/lib.rs`, which calls `route`. `route` matches `("PUT", ["card"])`
    and calls `update_card`.
 4. **The handler.** `Api::update_card` in `crates/api/src/collection.rs` finds the

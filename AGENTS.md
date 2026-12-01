@@ -34,7 +34,8 @@ cargo test --workspace --locked                   # all tests; offline, using fa
 Run them in this order before committing. CI (`.github/workflows/ci.yml`) also runs:
 - the tests on Linux, macOS and Windows;
 - `cargo build -p tcgbinder --locked`;
-- `cargo build -p tcgbinder --lib` for `aarch64-apple-ios` and `aarch64-apple-ios-sim`.
+- `cargo build -p tcgbinder-ffi --lib` for `aarch64-apple-ios` and `aarch64-apple-ios-sim`
+  (the Rust core the iPhone app links).
 
 ### One test
 
@@ -73,7 +74,7 @@ For UI work, either:
 - run `(cd ui && npm run dev)`: Vite on http://localhost:5173 with hot reload, passing
   `/api` on to 127.0.0.1:8080; or
 - run `npm run build` and reload the app's own page. Debug builds read `ui/dist` from
-  disk, while release and iPhone builds embed it.
+  disk, while release builds embed it.
 
 Rust changes need a rebuild and restart. To get some cards in, use Tools → Import with
 `crates/mtg/tests/echomtg-export.txt`, a small made-up export.
@@ -82,8 +83,8 @@ Rust changes need a rebuild and restart. To get some cards in, use Tools → Imp
 
 ```
 ui/                 Svelte 5 + TypeScript, built by Vite into ui/dist (rust-embed serves it)
-src-tauri/          the app: flags, folders, logging, single-instance lock, registers games,
-                    the Tauri window (desktop/iPhone) or the --web axum server (web.rs)
+src-tauri/          the desktop app: flags, folders, logging, single-instance lock, registers
+                    games, the Tauri window or the --web axum server (web.rs)
 crates/api/         the JSON API: Api::handle → route, one handler file per feature, views.rs
 crates/core/        game-neutral: cards, copies, the collection file, records files, price
                     history, stats, filters, settings, data folders, the Game trait, GameService
@@ -107,8 +108,8 @@ How the crates depend on each other:
 
 Everything in `core`, `mtg`, `vision` and `api` is synchronous (blocking `reqwest`),
 and nothing calls it on a UI thread:
-- the desktop and iPhone `tcgb://` scheme handler answers each request on its own
-  thread;
+- the desktop app's `tcgb://` scheme handler answers each request on its own thread;
+- the iPhone app calls `tcgb_request` (`crates/ffi`) on background queues;
 - `--web` uses `spawn_blocking`;
 - each game's set list, daily sync and hourly price check run on named background
   threads (`GameService::start_background_sync`).
@@ -118,7 +119,7 @@ opening a folder in the file browser, and picking a folder. Each front end suppl
 different ones:
 - the desktop app fills them from Tauri plugins;
 - `--web` fills only what is safe for a browser on the same computer;
-- the iPhone leaves most out.
+- the iPhone app (`crates/ffi`) leaves most out, and does those things in Swift.
 
 An endpoint whose hook is missing answers 501. The UI hides the control using a flag
 from the API (e.g. `canOpen` and `canPick` on `GET /api/data-folder`). Follow this
