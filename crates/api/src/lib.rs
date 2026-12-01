@@ -1,6 +1,6 @@
 //! TCG Binder's JSON API and the browser UI, as one request handler. Every front end
-//! uses it: the desktop and iPhone apps call it in-process through a custom URL scheme,
-//! and `tcgbinder --web` serves it over HTTP. The UI (the `ui` folder) is embedded in
+//! uses it: the desktop app calls it in-process through a custom URL scheme, the iPhone
+//! app through `crates/ffi`, and `tcgbinder --web` serves it over HTTP. The UI (the `ui` folder) is embedded in
 //! release builds and read from disk in debug builds.
 //!
 //! See docs/web-api.md for the endpoints.

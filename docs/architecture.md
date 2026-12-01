@@ -5,8 +5,8 @@ TCG Binder is a Rust workspace with one user interface for every platform:
 ```
 ui/                    the user interface: Svelte 5 and TypeScript, built by Vite into ui/dist
 src-tauri/             the app (crate `tcgbinder`): command-line flags, the two folders, logging,
-                       single-instance lock; registers the games; runs the Tauri window
-                       (desktop and iPhone) or, with --web, the HTTP server (src/web.rs)
+                       single-instance lock; registers the games; runs the desktop Tauri
+                       window or, with --web, the HTTP server (src/web.rs)
 crates/api             the JSON API and the embedded UI, as one request → response handler
                        (lib.rs: Api, handle, route; one file of handlers per feature)
 crates/core            game-neutral: cards and their copies (collection/), the collection
@@ -32,7 +32,7 @@ game doesn't touch it or the UI.
 The UI talks to the app only through the JSON API (`docs/web-api.md`), with relative
 URLs, so it doesn't know where it runs:
 
-- **Desktop and iPhone (Tauri):** the window loads `tcgb://localhost/` (on Windows
+- **Desktop (Tauri):** the window loads `tcgb://localhost/` (on Windows
   `http://tcgb.localhost/`), a URL scheme the app registers. Every request on it, the
   page's files and `/api/...` alike, goes to `Api::handle` on a worker thread. There's
   no network server and no Tauri command layer.
@@ -53,7 +53,7 @@ history) run one at a time per game. `GET /api/status` gives a revision number t
 changes with every save, so the open page refreshes after background work.
 
 The UI is built by Vite into `ui/dist` (`npm run build` in `ui/`), which the API
-serves (`rust-embed`): release and iPhone builds carry it inside, debug builds read it
+serves (`rust-embed`): release builds carry it inside, debug builds read it
 from disk, so a rebuilt UI shows on reload. Without a built UI the app still compiles,
 and its page says how to build it. (Tauri's own `frontendDist` points at `ui/public`
 only because Tauri requires one; the window loads its pages from the API.)
@@ -187,8 +187,9 @@ Per game, in `<data>/<game>/`:
   IDs and calls `Records<Watch>::apply_prices`, which triggers a watch when the refresh
   takes its price from inside the line to past it (so a dismissed alert stays quiet
   until the price comes back and crosses again), and passes each new alert to the
-  hook set with `GameService::set_alert_hook`. The desktop and iPhone apps set one
-  that posts a system notification (`tauri-plugin-notification`); `--web` has none.
+  hook set with `GameService::set_alert_hook`. The desktop app sets one
+  that posts a system notification (`tauri-plugin-notification`); `--web` has none,
+  and the iPhone app posts its own notifications from the alerts on Home.
   Conflict copies merge by card and finish, the later `baseline_date` winning.
 - `sealed.json`: sealed product (`core::sealed`), valued by hand since no
   free source prices it. `Game::sealed_products` lists a set's products for choosing;
@@ -223,8 +224,8 @@ the app restarts (the desktop app through the `with_restart` hook; `--web` asks 
 user). Until then the API refuses changes. The folder picker is another hook,
 `with_folder_picker` (desktop: `tauri-plugin-dialog`). So is `with_url_opener`: the apps'
 web views (wry's WebKit delegate) drop links that would open a new window, so the UI
-sends links to other sites to `POST /api/open`, which the desktop and iPhone apps
-answer with `tauri-plugin-opener`.
+sends links to other sites to `POST /api/open`, which the desktop app
+answers with `tauri-plugin-opener`.
 
 Conflict copies (`datafolder::conflict_copies`): files named `collection*.json`
 beside `collection.json`, which sync services leave when two devices save at once.
@@ -310,8 +311,7 @@ card. Platform code reads the text, and each game identifies the card from it:
    (`VNDetectRectanglesRequest`), straightens it with `CIPerspectiveCorrection`, and
    reads its text (`VNRecognizeTextRequest`). Each line comes back with its position
    on the card, as a `scan::Reading`.
-2. The Scan page shows the camera with the browser's camera API (`getUserMedia`, which
-   the iPhone app's web view allows), posts a frame a few times a second to
+2. The Scan page shows the camera with the browser's camera API (`getUserMedia`), posts a frame a few times a second to
    `/scan/frame`, and `Scanner::scan_key` says whether the reading is complete. It
    captures once two complete readings in a row agree, then posts the frame to
    `/scan`. A photo goes straight to `/scan`.
@@ -332,5 +332,5 @@ MTG_SCAN_DIR=<folder of card photos> cargo test -p tcgbinder-vision live -- --no
 ## Building
 
 - Desktop: `cargo run -p tcgbinder` (or `cargo tauri build` for installers)
-- iPhone: `cargo tauri ios build` (see the README)
+- iPhone: the SwiftUI app in `ios/` (see `ios/README.md`)
 - API docs: `cargo doc --workspace --no-deps --open`

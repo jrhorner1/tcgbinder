@@ -77,7 +77,7 @@ jobs:
         with:
           targets: aarch64-apple-ios, aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
-      - name: Build the app library for iOS
+      - name: Build the Rust core for the iPhone app (crates/ffi)
         run: |
-          cargo build -p tcgbinder --lib --locked --target aarch64-apple-ios-sim
-          cargo build -p tcgbinder --lib --locked --target aarch64-apple-ios
+          cargo build -p tcgbinder-ffi --lib --locked --target aarch64-apple-ios-sim
+          cargo build -p tcgbinder-ffi --lib --locked --target aarch64-apple-ios

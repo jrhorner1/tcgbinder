@@ -1,9 +1,8 @@
-//! The TCG Binder app: the Tauri desktop and iPhone app, and (on desktop) the `--web`
-//! server. Every front end runs the same UI (the `ui` folder) against the same API
-//! (`tcgbinder-api`): the app serves both through its own `tcgb://` URL scheme, and
-//! `--web` serves them over HTTP.
+//! The TCG Binder desktop app (Tauri) and the `--web` server. Both run the same UI (the
+//! `ui` folder) against the same API (`tcgbinder-api`): the app serves both through its
+//! own `tcgb://` URL scheme, and `--web` serves them over HTTP. The iPhone app is
+//! separate: SwiftUI in `ios/`, over `crates/ffi`.
 
-#[cfg(desktop)]
 pub mod web;
 
 use std::sync::Arc;
@@ -36,18 +35,15 @@ fn failure_page(message: &str) -> tcgbinder_api::Response {
 
 /// Runs the app's window until it is closed.
 pub fn run(opts: Options) {
-    let builder = tauri::Builder::default();
-    // Opening the app again shows the window that's already open.
-    #[cfg(desktop)]
-    let builder = builder
+    tauri::Builder::default()
+        // Opening the app again shows the window that's already open.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
                 let _ = w.set_focus();
             }
         }))
-        .plugin(tauri_plugin_dialog::init());
-    builder
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol(SCHEME, |ctx, request, responder| {
@@ -64,19 +60,13 @@ pub fn run(opts: Options) {
         .setup(move |app| {
             let paths = app.path();
             let local = paths.app_data_dir()?;
-            let (client, export_dir) = if cfg!(mobile) {
-                // Documents shows in the Files app (Info.ios.plist).
-                (Client::Phone, paths.document_dir().ok())
-            } else {
-                (Client::Desktop, paths.download_dir().ok())
-            };
-            let served = match open(&opts, local, if cfg!(mobile) { "phone" } else { "desktop" }, cfg!(desktop)) {
+            let export_dir = paths.download_dir().ok();
+            let served = match open(&opts, local, "desktop", true) {
                 Ok(started) => {
                     for g in &started.games {
                         g.set_alert_hook(alert_notifier(app.handle().clone()));
                     }
-                    let api = started.api(client, export_dir).with_url_opener(link_opener(app.handle().clone()));
-                    #[cfg(desktop)]
+                    let api = started.api(Client::Desktop, export_dir).with_url_opener(link_opener(app.handle().clone()));
                     let api = desktop_hooks(api, app.handle().clone());
                     let api = Arc::new(api);
                     app.manage(started);
@@ -91,15 +81,12 @@ pub fn run(opts: Options) {
                 }
             };
             app.manage(served);
-            let url = if cfg!(any(windows, target_os = "android")) {
-                format!("http://{SCHEME}.localhost/")
-            } else {
-                format!("{SCHEME}://localhost/")
-            };
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url.parse()?));
-            #[cfg(desktop)]
-            let window = window.title(APP_NAME).inner_size(1200.0, 800.0).min_inner_size(380.0, 500.0);
-            window.build()?;
+            let url = if cfg!(windows) { format!("http://{SCHEME}.localhost/") } else { format!("{SCHEME}://localhost/") };
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url.parse()?))
+                .title(APP_NAME)
+                .inner_size(1200.0, 800.0)
+                .min_inner_size(380.0, 500.0)
+                .build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -130,7 +117,6 @@ fn alert_notifier(app: tauri::AppHandle) -> tcgbinder_core::service::AlertHook {
 
 /// The desktop app's folder picker, opening the data folder and restart (for Settings →
 /// Data), and the Save dialog for exports.
-#[cfg(desktop)]
 fn desktop_hooks(api: Api, app: tauri::AppHandle) -> Api {
     use tauri_plugin_dialog::DialogExt;
     use tauri_plugin_opener::OpenerExt;
@@ -163,10 +149,4 @@ fn desktop_hooks(api: Api, app: tauri::AppHandle) -> Api {
             .ok()
     }))
     .with_restart(Arc::new(move || app.restart()))
-}
-
-/// The iPhone app's entry point.
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn mobile_main() {
-    run(Options::default());
 }
