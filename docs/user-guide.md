@@ -7,7 +7,7 @@ The same app runs on the desktop (macOS, Windows, Linux) and in a web browser
 over the same collection (see On iPhone and iPad).
 
 On the desktop (and in a wide browser window) the sidebar has **Home**, your
-collection (**Magic**), **Statistics**, **Lists**, **Tools** and **Settings**, with
+collection (**Magic**), **Browse**, **Statistics**, **Lists**, **Tools** and **Settings**, with
 **Add…** and **Scan a card** below them. In a narrow browser window the tab bar at the
 bottom has **Home**, **Cards**, **Add**, **Lists**, **Tools** and **Settings**. The search box at the top of
 every page searches your cards and the catalog (see Search).
@@ -47,7 +47,7 @@ as soon as the import finishes.
 
 ## Collection
 
-- **Browse:** the collection is a table, like a spreadsheet: a row per card, with its
+- **Table:** the collection is a table, like a spreadsheet: a row per card, with its
   picture, name, set and number, how many copies you have, their finish, condition,
   the purchase (lot) they came from, the price paid for each, tags, and what they're
   worth. A card whose copies differ (two conditions, say) shows a row under it for
@@ -55,6 +55,13 @@ as soon as the import finishes.
   date, lot and tags); ▾ closes them and ▸ opens them again. **Columns…** chooses which columns show (Language is
   off at first). The table scrolls within itself, so its headings and
   the Name column stay in view, and it stays quick however many cards you have.
+- **Thumbnails** and **Carousel** (beside **Sort**) show the same cards as pictures
+  instead, when Settings shows card images; the choice is kept. Thumbnails is a grid,
+  with how many copies and their value under each; click one to open it. The carousel
+  shows one card at a time, the ones either side turned away: scroll or swipe sideways
+  (a mouse wheel works too) or press ← and →, click the middle card or press Space to
+  turn it over, and Enter or **Open its page** opens it. Ticking cards, and changing
+  them in place, are in the table.
 - **Changing cards:** every cell but Name, Set and Value changes right where it is:
   click it (or Tab to it), change it, and it's saved. ↑ and ↓ move to the same cell
   in the row above or below.
@@ -133,6 +140,10 @@ the price paid for each, the date acquired, and its tags. For example, two near-
 copies bought for $0.10 and $0.12 are two purchases, so price paid and value over
 time stay exact.
 
+- **The picture** on the card's page turns over when clicked (or **Turn over**): a
+  double-faced card shows its other face, any other card the card back. **Look closer**
+  opens it full screen: scroll or pinch to zoom (up to 4×), drag to move around,
+  double-click to zoom in or out, + and − and 0 too; Esc or ✕ closes it.
 - **Your Copies** on the card's page is the collection's table for just this card,
   with a row for each group of copies, changed the same way. **+ Add copies…** opens
   the Add dialog on this card.
@@ -432,6 +443,17 @@ misread.
 
 Tips: good light without glare on the name and the bottom-left corner, and the whole
 card in view. Scanning can't tell foil from non-foil, so set the finish yourself.
+
+## Browse
+
+**Browse** lists every set in the catalog, newest first, with how many cards each has;
+"in your collection" marks the ones you have cards from. Type in **Find a set** to find
+one by name or code. Open a set to see all its cards in collector-number order, owned
+or not: **All**, **Owned** or **Missing**, shown as a **List**, **Thumbnails** or the
+**Carousel** (the last choice is kept). Cards you don't own are dimmed; ×2 says how many
+you own. Click a card for its page, where **Add to collection…** adds it; **← the
+set's name** goes back. The carousel starts at a set's first card, and after that at
+the card you were on.
 
 ## Search
 
