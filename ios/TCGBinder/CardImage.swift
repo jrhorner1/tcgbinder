@@ -33,19 +33,27 @@ struct CardImage: View {
     guard let url else { image = nil; return }
     if let cached = pictures.object(forKey: url as NSURL) { image = cached; return }
     image = nil
-    for candidate in [url, fallback].compactMap({ $0 }) {
-      // Twice: a list scrolling past can cancel the first try.
-      for _ in 0..<2 {
-        guard let (data, _) = try? await URLSession.shared.data(from: candidate) else {
-          if Task.isCancelled { return }
-          continue
-        }
-        // An answer that isn't a picture (a 404): try the fallback.
-        guard let loaded = UIImage(data: data) else { break }
-        pictures.setObject(loaded, forKey: url as NSURL)
-        image = loaded
-        return
+    if let loaded = await cardPicture(url, fallback: fallback) { image = loaded }
+  }
+}
+
+/// A card picture, from memory if it's been loaded, else downloaded (and kept). A `url`
+/// that isn't a picture (a 404) gives `fallback`'s instead.
+func cardPicture(_ url: URL?, fallback: URL? = nil) async -> UIImage? {
+  guard let url else { return nil }
+  if let cached = pictures.object(forKey: url as NSURL) { return cached }
+  for candidate in [url, fallback].compactMap({ $0 }) {
+    // Twice: a list scrolling past can cancel the first try.
+    for _ in 0..<2 {
+      guard let (data, _) = try? await URLSession.shared.data(from: candidate) else {
+        if Task.isCancelled { return nil }
+        continue
       }
+      // An answer that isn't a picture (a 404): try the fallback.
+      guard let loaded = UIImage(data: data) else { break }
+      pictures.setObject(loaded, forKey: url as NSURL)
+      return loaded
     }
   }
+  return nil
 }

@@ -216,72 +216,20 @@ struct GroupRow: View {
 
 /// A card's picture full screen, to look closer: pinch to zoom (up to 4×), drag to move
 /// around while zoomed, double-tap to zoom in or back out, tap to turn it over. Swipe
-/// down (at normal size), pinch in, or ✕ to close.
+/// down (at normal size), pinch in, or ✕ to close. The zooming is UIKit's scroll view,
+/// as in Photos, so it moves smoothly and keeps going when you let go.
 struct CardViewer: View {
   let uri: String
   @Binding var flipped: Bool
   var startZoomed = false
   @Environment(\.dismiss) private var dismiss
-  @State private var scale: CGFloat = 1
-  @GestureState private var pinch: CGFloat = 1
-  @State private var pan: CGSize = .zero
-  @GestureState private var drag: CGSize = .zero
-  /// How far a swipe down at normal size has pulled the card (it springs back short of
-  /// closing).
-  @State private var pull: CGFloat = 0
-  /// The card's size on screen before zooming, and the screen's.
-  @State private var card: CGSize = .zero
-  @State private var screen: CGSize = .zero
-
-  /// Past this the picture (Scryfall's large, 672 pixels wide) only blurs.
-  private let maxScale: CGFloat = 4
+  @State private var front: UIImage?
+  @State private var back: UIImage?
 
   var body: some View {
-    let s = min(max(scale * pinch, 1), maxScale)
-    FlipCard(uri: uri, angle: flipped ? 180 : 0)
-      .aspectRatio(488.0 / 680.0, contentMode: .fit)
-      .clipShape(RoundedRectangle(cornerRadius: 16))
-      .onGeometryChange(for: CGSize.self) { $0.size } action: { card = $0 }
-      .padding(12)
-      .scaleEffect(s)
-      .offset(s > 1 ? clamped(CGSize(width: pan.width + drag.width, height: pan.height + drag.height), at: s) : CGSize(width: 0, height: pull))
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .onGeometryChange(for: CGSize.self) { $0.size } action: { screen = $0 }
-      .background(.black.opacity(s > 1 ? 1 : 1 - min(pull / 600, 0.6)))
-      .contentShape(Rectangle())
-      .onTapGesture(count: 2) {
-        withAnimation(.spring(duration: 0.35)) {
-          if scale > 1 { scale = 1; pan = .zero } else { scale = 2.5 }
-        }
-      }
-      .onTapGesture { withAnimation(.spring(duration: 0.5)) { flipped.toggle() } }
-      .gesture(
-        MagnifyGesture()
-          .updating($pinch) { g, state, _ in state = g.magnification }
-          .onEnded { g in
-            // Pinching in from the card's own size closes it.
-            if scale <= 1, g.magnification < 0.8 { dismiss(); return }
-            scale = min(max(scale * g.magnification, 1), maxScale)
-            pan = scale > 1 ? clamped(pan, at: scale) : .zero
-          }
-      )
-      // Zoomed, a drag moves around; at normal size, the card follows a swipe down and
-      // closes past a short way.
-      .gesture(
-        DragGesture(minimumDistance: 4)
-          .updating($drag) { g, state, _ in if scale > 1 { state = g.translation } }
-          .onChanged { g in if scale <= 1 { pull = max(g.translation.height, 0) } }
-          .onEnded { g in
-            if scale > 1 {
-              pan = clamped(CGSize(width: pan.width + g.translation.width, height: pan.height + g.translation.height), at: scale)
-            } else if g.translation.height > 120 || g.predictedEndTranslation.height > 300 {
-              dismiss()
-            } else {
-              withAnimation(.spring(duration: 0.3)) { pull = 0 }
-            }
-          }
-      )
-      .presentationBackground(.clear)
+    ZoomingCard(image: flipped ? back ?? front : front, flipped: flipped, startZoomed: startZoomed,
+                tap: { flipped.toggle() }, close: { dismiss() })
+      .ignoresSafeArea()
       .overlay(alignment: .topTrailing) {
         Button { dismiss() } label: {
           Image(systemName: "xmark").font(.body.weight(.semibold)).padding(12).background(.ultraThinMaterial, in: Circle())
@@ -289,14 +237,154 @@ struct CardViewer: View {
         .accessibilityLabel("Close")
         .padding()
       }
+      .presentationBackground(.clear)
       .statusBarHidden()
-      .onAppear { if startZoomed { scale = 2.5 } }
+      .task {
+        front = await cardPicture(largeImage(uri))
+        back = await cardPicture(backImage(uri) ?? cardBack, fallback: cardBack)
+      }
+  }
+}
+
+/// UIKit's zooming scroll view around one card picture.
+struct ZoomingCard: UIViewRepresentable {
+  let image: UIImage?
+  let flipped: Bool
+  let startZoomed: Bool
+  let tap: () -> Void
+  let close: () -> Void
+
+  func makeUIView(context: Context) -> ZoomView {
+    let v = ZoomView()
+    v.startZoomed = startZoomed
+    return v
   }
 
-  /// Keeps the zoomed card from moving further than its edges reaching the screen's.
-  private func clamped(_ o: CGSize, at s: CGFloat) -> CGSize {
-    let maxX = max(0, ((card.width + 24) * s - screen.width) / 2)
-    let maxY = max(0, ((card.height + 24) * s - screen.height) / 2)
-    return CGSize(width: min(max(o.width, -maxX), maxX), height: min(max(o.height, -maxY), maxY))
+  func updateUIView(_ v: ZoomView, context: Context) {
+    v.onTap = tap
+    v.onClose = close
+    v.show(image, flipped: flipped)
+  }
+}
+
+/// The scroll view: the card fitted to the screen, zoomed by pinching or double-tapping,
+/// centred while it's smaller than the screen. At normal size a pull down closes it.
+final class ZoomView: UIScrollView, UIScrollViewDelegate {
+  private let imageView = UIImageView()
+  var onTap: (() -> Void)?
+  var onClose: (() -> Void)?
+  var startZoomed = false
+  private var shownFlipped: Bool?
+  private var fitted = CGSize.zero
+  /// The smallest zoom during a pinch (below 1 while pinching in), to close on a pinch in.
+  private var lowest: CGFloat = 1
+  private var closing = false
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    delegate = self
+    backgroundColor = .black
+    minimumZoomScale = 1
+    maximumZoomScale = 4 // past this Scryfall's large picture (672 pixels wide) only blurs
+    showsVerticalScrollIndicator = false
+    showsHorizontalScrollIndicator = false
+    alwaysBounceVertical = true
+    contentInsetAdjustmentBehavior = .never
+    decelerationRate = .normal
+    imageView.contentMode = .scaleAspectFit
+    imageView.layer.cornerRadius = 16
+    imageView.layer.cornerCurve = .continuous
+    imageView.clipsToBounds = true
+    addSubview(imageView)
+
+    let double = UITapGestureRecognizer(target: self, action: #selector(doubleTapped(_:)))
+    double.numberOfTapsRequired = 2
+    addGestureRecognizer(double)
+    let single = UITapGestureRecognizer(target: self, action: #selector(tapped))
+    single.require(toFail: double)
+    addGestureRecognizer(single)
+  }
+
+  required init?(coder: NSCoder) { fatalError("not used") }
+
+  /// Shows the face up, turning the card over when it changes.
+  func show(_ image: UIImage?, flipped: Bool) {
+    if let was = shownFlipped, was != flipped, image != nil {
+      UIView.transition(with: imageView, duration: 0.45, options: flipped ? .transitionFlipFromRight : .transitionFlipFromLeft) {
+        self.imageView.image = image
+      }
+    } else if imageView.image !== image {
+      imageView.image = image
+    }
+    shownFlipped = flipped
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    // The card as big as fits, with a margin; only at normal size (zooming scales it).
+    let avail = bounds.insetBy(dx: 12, dy: 12).size
+    guard avail.width > 0, avail.height > 0 else { return }
+    let s = min(avail.width / 488, avail.height / 680)
+    let size = CGSize(width: 488 * s, height: 680 * s)
+    if zoomScale == 1, size != fitted {
+      fitted = size
+      imageView.frame = CGRect(origin: .zero, size: size)
+      contentSize = size
+      centre()
+      contentOffset = CGPoint(x: -contentInset.left, y: -contentInset.top)
+      if startZoomed {
+        startZoomed = false
+        DispatchQueue.main.async { self.zoom(at: CGPoint(x: size.width / 2, y: size.height / 2), to: 2.5) }
+      }
+    }
+  }
+
+  /// Keeps the card centred while it's smaller than the screen.
+  private func centre() {
+    let x = max((bounds.width - contentSize.width) / 2, 0)
+    let y = max((bounds.height - contentSize.height) / 2, 0)
+    contentInset = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
+  }
+
+  private func zoom(at point: CGPoint, to scale: CGFloat) {
+    let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
+    zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
+  }
+
+  @objc private func doubleTapped(_ g: UITapGestureRecognizer) {
+    if zoomScale > 1.01 { setZoomScale(1, animated: true) } else { zoom(at: g.location(in: imageView), to: 2.5) }
+  }
+
+  @objc private func tapped() { onTap?() }
+
+  func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+  func scrollViewDidZoom(_ scrollView: UIScrollView) {
+    lowest = min(lowest, zoomScale)
+    centre()
+  }
+
+  func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+    if lowest < 0.8 { finish() }
+    lowest = 1
+  }
+
+  /// At normal size, pulling the card down fades the black behind it.
+  func scrollViewDidScroll(_ scrollView: UIScrollView) {
+    guard zoomScale <= 1.01 else { backgroundColor = .black; return }
+    let pull = max(-(contentOffset.y + contentInset.top), 0)
+    backgroundColor = UIColor.black.withAlphaComponent(1 - min(pull / 600, 0.6))
+  }
+
+  func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+    guard zoomScale <= 1.01 else { return }
+    let pull = -(contentOffset.y + contentInset.top)
+    if pull > 120 || (pull > 40 && velocity.y < -1.2) { finish() }
+  }
+
+  private func finish() {
+    guard !closing else { return }
+    closing = true
+    onClose?()
   }
 }
