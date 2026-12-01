@@ -17,9 +17,6 @@ struct CardView: View {
   @State private var adding = false
   /// Turned over to its back (tap the picture).
   @State private var flipped = false
-  /// How far the picture is pinched in, and the point it grows from.
-  @State private var zoom: CGFloat = 1
-  @State private var zoomAnchor: UnitPoint = .center
   @State private var error: String?
   @State private var saving = false
   /// The group being edited (its index in `card.purchases`).
@@ -122,26 +119,9 @@ struct CardView: View {
     } catch { self.error = error.localizedDescription }
   }
 
-  /// The card's picture: tap it to turn the card over, pinch to look closer (it
-  /// springs back when you let go).
+  /// The card's picture: tap it to turn the card over, pinch or double-tap to look closer.
   private func picture(_ uri: String) -> some View {
-    FlipCard(uri: uri, angle: flipped ? 180 : 0)
-      .aspectRatio(488.0 / 680.0, contentMode: .fit)
-      .frame(maxWidth: 300)
-      .clipShape(RoundedRectangle(cornerRadius: 12))
-      .scaleEffect(zoom, anchor: zoomAnchor)
-      .shadow(color: .black.opacity(zoom > 1 ? 0.4 : 0), radius: 16)
-      .zIndex(zoom > 1 ? 1 : 0)
-      .contentShape(Rectangle())
-      .onTapGesture { withAnimation(.spring(duration: 0.5)) { flipped.toggle() } }
-      .gesture(
-        MagnifyGesture()
-          .onChanged { g in
-            zoomAnchor = g.startAnchor
-            zoom = min(max(g.magnification, 1), 4)
-          }
-          .onEnded { _ in withAnimation(.spring(duration: 0.35)) { zoom = 1 } }
-      )
+    ZoomableCard(uri: uri, flipped: flipped) { withAnimation(.spring(duration: 0.5)) { flipped.toggle() } }
       .accessibilityAddTraits(.isButton)
       .accessibilityLabel(flipped ? "Show the front" : "Turn the card over")
       .frame(maxWidth: .infinity)
@@ -213,5 +193,61 @@ struct GroupRow: View {
         Text(((purchase.lot.isEmpty ? [] : ["📦 in a lot"]) + tags).joined(separator: " · ")).font(.caption).foregroundStyle(.blue)
       }
     }
+  }
+}
+
+/// A card's picture you can look closer at, inside its own frame: pinch to zoom (up to
+/// 4×), drag to move around while zoomed, double-tap to zoom in or back out. It stays
+/// zoomed until you double-tap or pinch it back. A single tap calls `tap`.
+struct ZoomableCard: View {
+  let uri: String
+  let flipped: Bool
+  let tap: () -> Void
+  @State private var scale: CGFloat = 1
+  @GestureState private var pinch: CGFloat = 1
+  @State private var pan: CGSize = .zero
+  @GestureState private var drag: CGSize = .zero
+  @State private var size: CGSize = .zero
+
+  /// Past this the picture (Scryfall's large, 672 pixels wide) only blurs.
+  private let maxScale: CGFloat = 4
+
+  var body: some View {
+    let s = min(max(scale * pinch, 1), maxScale)
+    FlipCard(uri: uri, angle: flipped ? 180 : 0)
+      .aspectRatio(488.0 / 680.0, contentMode: .fit)
+      .frame(maxWidth: 300)
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+      .scaleEffect(s)
+      .offset(clamped(CGSize(width: pan.width + drag.width, height: pan.height + drag.height), at: s))
+      .clipShape(RoundedRectangle(cornerRadius: 12))
+      .contentShape(Rectangle())
+      .onTapGesture(count: 2) {
+        withAnimation(.spring(duration: 0.35)) {
+          if scale > 1 { scale = 1; pan = .zero } else { scale = 2.5 }
+        }
+      }
+      .onTapGesture(perform: tap)
+      .gesture(
+        MagnifyGesture()
+          .updating($pinch) { g, state, _ in state = g.magnification }
+          .onEnded { g in
+            scale = min(max(scale * g.magnification, 1), maxScale)
+            pan = scale > 1 ? clamped(pan, at: scale) : .zero
+          }
+      )
+      // Moving around only while zoomed; otherwise the page scrolls as usual.
+      .gesture(
+        DragGesture(minimumDistance: 4)
+          .updating($drag) { g, state, _ in state = g.translation }
+          .onEnded { g in pan = clamped(CGSize(width: pan.width + g.translation.width, height: pan.height + g.translation.height), at: scale) },
+        including: scale > 1 ? .all : .subviews
+      )
+  }
+
+  /// Keeps the zoomed picture covering its frame: no further than its edges.
+  private func clamped(_ o: CGSize, at s: CGFloat) -> CGSize {
+    let maxX = size.width * (s - 1) / 2, maxY = size.height * (s - 1) / 2
+    return CGSize(width: min(max(o.width, -maxX), maxX), height: min(max(o.height, -maxY), maxY))
   }
 }
