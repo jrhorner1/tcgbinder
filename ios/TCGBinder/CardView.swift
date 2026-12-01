@@ -17,6 +17,9 @@ struct CardView: View {
   @State private var adding = false
   /// Turned over to its back (tap the picture).
   @State private var flipped = false
+  /// How far the picture is pinched in, and the point it grows from.
+  @State private var zoom: CGFloat = 1
+  @State private var zoomAnchor: UnitPoint = .center
   @State private var error: String?
   @State private var saving = false
   /// The group being edited (its index in `card.purchases`).
@@ -119,14 +122,26 @@ struct CardView: View {
     } catch { self.error = error.localizedDescription }
   }
 
-  /// The card's picture; tap it to turn the card over.
+  /// The card's picture: tap it to turn the card over, pinch to look closer (it
+  /// springs back when you let go).
   private func picture(_ uri: String) -> some View {
     FlipCard(uri: uri, angle: flipped ? 180 : 0)
       .aspectRatio(488.0 / 680.0, contentMode: .fit)
       .frame(maxWidth: 300)
       .clipShape(RoundedRectangle(cornerRadius: 12))
+      .scaleEffect(zoom, anchor: zoomAnchor)
+      .shadow(color: .black.opacity(zoom > 1 ? 0.4 : 0), radius: 16)
+      .zIndex(zoom > 1 ? 1 : 0)
       .contentShape(Rectangle())
       .onTapGesture { withAnimation(.spring(duration: 0.5)) { flipped.toggle() } }
+      .gesture(
+        MagnifyGesture()
+          .onChanged { g in
+            zoomAnchor = g.startAnchor
+            zoom = min(max(g.magnification, 1), 4)
+          }
+          .onEnded { _ in withAnimation(.spring(duration: 0.35)) { zoom = 1 } }
+      )
       .accessibilityAddTraits(.isButton)
       .accessibilityLabel(flipped ? "Show the front" : "Turn the card over")
       .frame(maxWidth: .infinity)
