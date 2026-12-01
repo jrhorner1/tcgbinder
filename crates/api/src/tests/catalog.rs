@@ -68,6 +68,7 @@ fn the_catalog_sets() {
     let first = &sets["sets"][0];
     assert_eq!((first["code"].as_str(), first["name"].as_str()), (Some("m19"), Some("Core Set 2019")));
     assert!(first["released"].is_string());
+    assert!(first["cards"].as_u64().is_some_and(|n| n > 0));
 }
 
 #[test]
