@@ -17,6 +17,10 @@ struct CardView: View {
   @State private var adding = false
   /// Turned over to its back (tap the picture).
   @State private var flipped = false
+  /// The picture open full screen, to zoom in; and whether it opened zoomed (a double tap).
+  @State private var viewing = false
+  @State private var viewZoomed = false
+  @Namespace private var picturePlace
   @State private var error: String?
   @State private var saving = false
   /// The group being edited (its index in `card.purchases`).
@@ -119,13 +123,27 @@ struct CardView: View {
     } catch { self.error = error.localizedDescription }
   }
 
-  /// The card's picture: tap it to turn the card over, pinch or double-tap to look closer.
+  /// The card's picture: tap it to turn the card over; pinch or double-tap it to open
+  /// it full screen and look closer.
   private func picture(_ uri: String) -> some View {
-    ZoomableCard(uri: uri, flipped: flipped) { withAnimation(.spring(duration: 0.5)) { flipped.toggle() } }
+    FlipCard(uri: uri, angle: flipped ? 180 : 0)
+      .aspectRatio(488.0 / 680.0, contentMode: .fit)
+      .frame(maxWidth: 300)
+      .clipShape(RoundedRectangle(cornerRadius: 12))
+      .contentShape(Rectangle())
+      .matchedTransitionSource(id: "picture", in: picturePlace)
+      .onTapGesture(count: 2) { viewZoomed = true; viewing = true }
+      .onTapGesture { withAnimation(.spring(duration: 0.5)) { flipped.toggle() } }
+      .gesture(MagnifyGesture().onChanged { g in if g.magnification > 1.08, !viewing { viewZoomed = false; viewing = true } })
       .accessibilityAddTraits(.isButton)
       .accessibilityLabel(flipped ? "Show the front" : "Turn the card over")
+      .accessibilityAction(named: "Look closer") { viewing = true }
       .frame(maxWidth: .infinity)
       .listRowBackground(Color.clear)
+      .fullScreenCover(isPresented: $viewing) {
+        CardViewer(uri: uri, flipped: $flipped, startZoomed: viewZoomed)
+          .navigationTransition(.zoom(sourceID: "picture", in: picturePlace))
+      }
   }
 
   /// The game's details about the card (mana cost, artist and so on).
@@ -196,18 +214,24 @@ struct GroupRow: View {
   }
 }
 
-/// A card's picture you can look closer at, inside its own frame: pinch to zoom (up to
-/// 4×), drag to move around while zoomed, double-tap to zoom in or back out. It stays
-/// zoomed until you double-tap or pinch it back. A single tap calls `tap`.
-struct ZoomableCard: View {
+/// A card's picture full screen, to look closer: pinch to zoom (up to 4×), drag to move
+/// around while zoomed, double-tap to zoom in or back out, tap to turn it over. Swipe
+/// down (at normal size), pinch in, or ✕ to close.
+struct CardViewer: View {
   let uri: String
-  let flipped: Bool
-  let tap: () -> Void
+  @Binding var flipped: Bool
+  var startZoomed = false
+  @Environment(\.dismiss) private var dismiss
   @State private var scale: CGFloat = 1
   @GestureState private var pinch: CGFloat = 1
   @State private var pan: CGSize = .zero
   @GestureState private var drag: CGSize = .zero
-  @State private var size: CGSize = .zero
+  /// How far a swipe down at normal size has pulled the card (it springs back short of
+  /// closing).
+  @State private var pull: CGFloat = 0
+  /// The card's size on screen before zooming, and the screen's.
+  @State private var card: CGSize = .zero
+  @State private var screen: CGSize = .zero
 
   /// Past this the picture (Scryfall's large, 672 pixels wide) only blurs.
   private let maxScale: CGFloat = 4
@@ -216,38 +240,63 @@ struct ZoomableCard: View {
     let s = min(max(scale * pinch, 1), maxScale)
     FlipCard(uri: uri, angle: flipped ? 180 : 0)
       .aspectRatio(488.0 / 680.0, contentMode: .fit)
-      .frame(maxWidth: 300)
-      .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+      .clipShape(RoundedRectangle(cornerRadius: 16))
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { card = $0 }
+      .padding(12)
       .scaleEffect(s)
-      .offset(clamped(CGSize(width: pan.width + drag.width, height: pan.height + drag.height), at: s))
-      .clipShape(RoundedRectangle(cornerRadius: 12))
+      .offset(s > 1 ? clamped(CGSize(width: pan.width + drag.width, height: pan.height + drag.height), at: s) : CGSize(width: 0, height: pull))
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { screen = $0 }
+      .background(.black.opacity(s > 1 ? 1 : 1 - min(pull / 600, 0.6)))
       .contentShape(Rectangle())
       .onTapGesture(count: 2) {
         withAnimation(.spring(duration: 0.35)) {
           if scale > 1 { scale = 1; pan = .zero } else { scale = 2.5 }
         }
       }
-      .onTapGesture(perform: tap)
+      .onTapGesture { withAnimation(.spring(duration: 0.5)) { flipped.toggle() } }
       .gesture(
         MagnifyGesture()
           .updating($pinch) { g, state, _ in state = g.magnification }
           .onEnded { g in
+            // Pinching in from the card's own size closes it.
+            if scale <= 1, g.magnification < 0.8 { dismiss(); return }
             scale = min(max(scale * g.magnification, 1), maxScale)
             pan = scale > 1 ? clamped(pan, at: scale) : .zero
           }
       )
-      // Moving around only while zoomed; otherwise the page scrolls as usual.
+      // Zoomed, a drag moves around; at normal size, the card follows a swipe down and
+      // closes past a short way.
       .gesture(
         DragGesture(minimumDistance: 4)
-          .updating($drag) { g, state, _ in state = g.translation }
-          .onEnded { g in pan = clamped(CGSize(width: pan.width + g.translation.width, height: pan.height + g.translation.height), at: scale) },
-        including: scale > 1 ? .all : .subviews
+          .updating($drag) { g, state, _ in if scale > 1 { state = g.translation } }
+          .onChanged { g in if scale <= 1 { pull = max(g.translation.height, 0) } }
+          .onEnded { g in
+            if scale > 1 {
+              pan = clamped(CGSize(width: pan.width + g.translation.width, height: pan.height + g.translation.height), at: scale)
+            } else if g.translation.height > 120 || g.predictedEndTranslation.height > 300 {
+              dismiss()
+            } else {
+              withAnimation(.spring(duration: 0.3)) { pull = 0 }
+            }
+          }
       )
+      .presentationBackground(.clear)
+      .overlay(alignment: .topTrailing) {
+        Button { dismiss() } label: {
+          Image(systemName: "xmark").font(.body.weight(.semibold)).padding(12).background(.ultraThinMaterial, in: Circle())
+        }
+        .accessibilityLabel("Close")
+        .padding()
+      }
+      .statusBarHidden()
+      .onAppear { if startZoomed { scale = 2.5 } }
   }
 
-  /// Keeps the zoomed picture covering its frame: no further than its edges.
+  /// Keeps the zoomed card from moving further than its edges reaching the screen's.
   private func clamped(_ o: CGSize, at s: CGFloat) -> CGSize {
-    let maxX = size.width * (s - 1) / 2, maxY = size.height * (s - 1) / 2
+    let maxX = max(0, ((card.width + 24) * s - screen.width) / 2)
+    let maxY = max(0, ((card.height + 24) * s - screen.height) / 2)
     return CGSize(width: min(max(o.width, -maxX), maxX), height: min(max(o.height, -maxY), maxY))
   }
 }

@@ -552,8 +552,8 @@ The iPhone app has the same features, laid out for a phone:
   (a quick flick spins through many cards), tap the middle card to turn it over, and
   swipe up for its page; swipe the page down to come back. Browse's carousel starts at
   a set's first card, and after that at the card you were on.
-- **A card's page** shows any card, owned or not: tap its picture to turn it over, pinch or double-tap it to look closer (drag to move
-  around; double-tap again to zoom out), add
+- **A card's page** shows any card, owned or not: tap its picture to turn it over, pinch or double-tap it to look closer full screen
+  (drag to move around; swipe down or ✕ to close), add
   copies, watch its price or put it on a list. Tapping a card on a list opens its page.
 
 ## Where your data lives
