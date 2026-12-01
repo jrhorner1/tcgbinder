@@ -40,12 +40,14 @@ impl Api {
         })))
     }
 
-    /// Every set in the catalog, newest first: what the Add dialog's set menu offers.
+    /// Every set in the catalog, newest first: what the Add dialog's set menu and the
+    /// iPhone app's Browse offer.
     pub(crate) fn catalog_sets(&self, g: &GameService) -> Result {
         let sets = g.sets().map_err(upstream)?;
         let mut all: Vec<_> = sets.values().collect();
         all.sort_by(|a, b| b.released_at.cmp(&a.released_at).then_with(|| a.name.cmp(&b.name)));
-        let all: Vec<_> = all.iter().map(|s| json!({ "code": s.code, "name": s.name, "released": s.released_at })).collect();
+        let all: Vec<_> =
+            all.iter().map(|s| json!({ "code": s.code, "name": s.name, "released": s.released_at, "cards": s.card_count })).collect();
         Ok(Reply::Json(json!({ "sets": all })))
     }
 

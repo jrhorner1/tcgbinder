@@ -13,8 +13,9 @@ completion, imports CSV exports from other apps, and identifies cards from photo
 - **Back end:** Rust (edition 2024, MSRV 1.89), with [Tauri](https://tauri.app) 2 for
   the window.
 - **UI:** Svelte 5 and TypeScript.
-- **Platforms:** macOS, Windows, Linux, iPhone and iPad, and the browser
-  (`tcgbinder --web`, the same UI and API served over HTTP).
+- **Platforms:** macOS, Windows, Linux and the browser (`tcgbinder --web`, the same UI
+  and API served over HTTP); iPhone and iPad as a SwiftUI app (`ios/`) over the same
+  Rust core.
 
 Code uses the UI's words, so a label on screen leads straight to the code behind it
 (e.g. "purchase" → `core::collection::Purchase`). Read `docs/contributing.md` §2
@@ -89,14 +90,18 @@ crates/core/        game-neutral: cards, copies, the collection file, records fi
 crates/mtg/         Magic: Scryfall client, CSV/list importer, MTGJSON price history, scan
                     matching, and the fake servers tests use (`testing` feature)
 crates/vision/      Apple Vision (Objective-C, built with cc): text off a card photo
+crates/app/         starting the app (games(), folders, settings, the API), for every front end
+crates/ffi/         the C interface the iPhone app calls the API through (staticlib + header)
+ios/                the iPhone app: SwiftUI, Xcode project generated from project.yml (ios/README.md)
 ```
 
 How the crates depend on each other:
 - **`core`** depends on nothing else in the workspace.
 - **`mtg`, `api` and `vision`** each depend only on `core`. `api` uses `mtg` only in
   its tests, through the `testing` feature.
-- **`src-tauri`** joins them all, and registers each game in `games()` in
-  `src-tauri/src/lib.rs`.
+- **`app`** joins them all, and registers each game in `games()` in
+  `crates/app/src/lib.rs`. **`src-tauri`** (desktop, `--web`) and **`ffi`** (iPhone)
+  each start the app through it.
 - **Rules that follow:** `core` never names a game, and `api` and the UI only know
   `core::game::Game`. A new game goes in its own crate.
 
@@ -188,7 +193,9 @@ More: `docs/architecture.md`, `docs/web-api.md`, `docs/data-sources.md`.
 | The `Game` trait / the service for one game | `crates/core/src/game.rs` / `service.rs` |
 | Reading and writing files on disk | `crates/core/src/jsonfile.rs` |
 | Scryfall client, importer, MTGJSON, scan, fakes | `crates/mtg/src/` |
-| Desktop/iPhone app, `games()` / the web server | `src-tauri/src/lib.rs` / `web.rs` |
+| `games()`, opening the app's folders and games | `crates/app/src/lib.rs` |
+| Desktop app / the web server | `src-tauri/src/lib.rs` / `web.rs` |
+| iPhone app (SwiftUI) / its bridge to the API | `ios/TCGBinder/` / `crates/ffi/` |
 | UI shell, page map, startup | `ui/src/App.svelte` |
 | Collection table (drawing, editing, saving) | `ui/src/collection/` |
 | UI pages | `ui/src/pages/` |

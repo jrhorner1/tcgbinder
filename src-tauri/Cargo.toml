@@ -21,6 +21,7 @@ tcgbinder-core.workspace = true
 tcgbinder-mtg.workspace = true
 tcgbinder-vision.workspace = true
 tcgbinder-api.workspace = true
+tcgbinder-app.workspace = true
 anyhow.workspace = true
 http.workspace = true
 tracing.workspace = true

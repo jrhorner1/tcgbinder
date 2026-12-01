@@ -4,11 +4,13 @@
 #   crates/mtg     Magic: The Gathering (Scryfall, MTGJSON, CSV import, card scanning)
 #   crates/vision  reading text off a photo of a card with Apple's Vision framework
 #   crates/api     the JSON API and the embedded browser UI, shared by every front end
+#   crates/app     starting the app (games, folders, settings, the API), for every front end
+#   crates/ffi     the C interface the iPhone app (ios/) calls the API through
 #   src-tauri      the app: the Tauri desktop and iPhone app, and the --web server
 #   ui             the user interface (Svelte and TypeScript, built with Vite into ui/dist)
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/mtg", "crates/vision", "crates/api", "src-tauri"]
+members = ["crates/core", "crates/mtg", "crates/vision", "crates/api", "crates/app", "crates/ffi", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -22,6 +24,7 @@ tcgbinder-core = { path = "crates/core" }
 tcgbinder-mtg = { path = "crates/mtg" }
 tcgbinder-vision = { path = "crates/vision" }
 tcgbinder-api = { path = "crates/api" }
+tcgbinder-app = { path = "crates/app" }
 anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1", features = ["derive"] }

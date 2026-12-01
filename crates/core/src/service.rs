@@ -53,6 +53,8 @@ pub struct GameService {
     /// Phones turn it off: the download is about 50 MB, maybe over a cellular network.
     pub auto_history: bool,
     sets: Mutex<Option<Arc<HashMap<String, SetInfo>>>>,
+    /// Set by `stop`: the background sync does nothing more.
+    stopped: std::sync::atomic::AtomicBool,
 }
 
 impl GameService {
@@ -102,6 +104,7 @@ impl GameService {
             settings: None,
             auto_history: true,
             sets: Mutex::default(),
+            stopped: Default::default(),
         })
     }
 
@@ -500,10 +503,24 @@ impl GameService {
                 svc.daily_sync();
                 loop {
                     std::thread::sleep(PRICE_CHECK_INTERVAL);
+                    if svc.is_stopped() {
+                        break;
+                    }
                     svc.refresh_if_due();
                 }
             })
             .ok();
+    }
+
+    /// Stops the background sync, for an app that closes this collection and keeps
+    /// running (the iPhone app, after choosing another data folder). A check under way
+    /// finishes; none starts after this.
+    pub fn stop(&self) {
+        self.stopped.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn is_stopped(&self) -> bool {
+        self.stopped.load(std::sync::atomic::Ordering::SeqCst)
     }
 }
 

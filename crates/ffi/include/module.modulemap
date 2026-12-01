@@ -1,0 +1,5 @@
+// Lets Swift `import TCGBinderCore` (ios/project.yml adds this folder to the imports).
+module TCGBinderCore {
+  header "tcgbinder.h"
+  export *
+}

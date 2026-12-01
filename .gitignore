@@ -21,3 +21,7 @@ price-history*.tmp
 .DS_Store
 .idea/
 .vscode/
+
+# The iPhone app's generated Xcode project (ios/project.yml makes it) and its builds.
+/ios/TCGBinder.xcodeproj/
+/ios/build/
