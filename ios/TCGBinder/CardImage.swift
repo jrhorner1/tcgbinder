@@ -14,6 +14,8 @@ private let pictures: NSCache<NSURL, UIImage> = {
 struct CardImage: View {
   let url: URL?
   var fit = false
+  /// Shown instead when `url` isn't a picture (a card with no back face: the card back).
+  var fallback: URL? = nil
   @State private var image: UIImage?
 
   var body: some View {
@@ -31,15 +33,19 @@ struct CardImage: View {
     guard let url else { image = nil; return }
     if let cached = pictures.object(forKey: url as NSURL) { image = cached; return }
     image = nil
-    // Twice: a list scrolling past can cancel the first try.
-    for _ in 0..<2 {
-      guard let (data, _) = try? await URLSession.shared.data(from: url), let loaded = UIImage(data: data) else {
-        if Task.isCancelled { return }
-        continue
+    for candidate in [url, fallback].compactMap({ $0 }) {
+      // Twice: a list scrolling past can cancel the first try.
+      for _ in 0..<2 {
+        guard let (data, _) = try? await URLSession.shared.data(from: candidate) else {
+          if Task.isCancelled { return }
+          continue
+        }
+        // An answer that isn't a picture (a 404): try the fallback.
+        guard let loaded = UIImage(data: data) else { break }
+        pictures.setObject(loaded, forKey: url as NSURL)
+        image = loaded
+        return
       }
-      pictures.setObject(loaded, forKey: url as NSURL)
-      image = loaded
-      return
     }
   }
 }

@@ -5,7 +5,7 @@ import SwiftUI
 
 struct CardsView: View {
   var body: some View {
-    NavigationStack { CardsList() }
+    NavigationStack { CardsList().addButton() }
   }
 }
 
@@ -52,46 +52,37 @@ struct CardsList: View {
   @State private var selected = Set<String>()
   @State private var bulk: BulkAction?
   @State private var exported: URL?
+  /// How the cards are shown; kept between launches.
+  @AppStorage("cardsLayout") private var layout = CardsLayout.list
 
   private let orders = [("name", "Name"), ("set", "Set (release)"), ("number", "Collector number"), ("price", "Price each"), ("value", "Value"),
                         ("gain", "Gain"), ("paid", "Price paid"), ("quantity", "How many"), ("acquired", "Acquired"), ("released", "Released"),
                         ("rarity", "Rarity"), ("tag", "Tag")]
 
   var body: some View {
-    List(selection: selecting ? $selected : nil) {
-      if let list {
-        Section {
-          ForEach(list.cards) { card in
-            if selecting { CardRow(card: card).tag(card.key) } else { NavigationLink(value: card.key) { CardRow(card: card) } }
-          }
-        } header: {
-          if filter.active > 0 {
-            HStack { Text("\(filter.active) filter\(filter.active == 1 ? "" : "s")"); Spacer(); Button("Clear") { filter = CardFilter() } }
-          }
-        } footer: {
-          Text("\(plural(list.matched, "card", "cards")) · \(plural(list.cardCount, "copy", "copies")) · \(usd(list.marketValue))")
-        }
-      } else if let error {
-        Text(error).foregroundStyle(.red)
-      }
-    }
-    .listStyle(.plain)
-    .environment(\.editMode, .constant(selecting ? .active : .inactive))
+    shown
     .navigationTitle(selecting ? "\(selected.count) selected" : title)
+    // The carousel keeps still: a large title would shrink and grow as you drag.
+    .navigationBarTitleDisplayMode(layout == .carousel && !selecting ? .inline : .automatic)
     .navigationDestination(for: String.self) { key in CardView(key: key) }
-    .searchable(text: $text, prompt: "Name, set, number or tag")
+    // Always shown: the carousel doesn't scroll up and down to bring it back.
+    .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, set, number or tag")
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
         if !selecting {
           Button { filtering = true } label: { Label("Filter", systemImage: filter.active > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") }
           Menu {
+            Picker("Show as", selection: $layout) {
+              ForEach(CardsLayout.allCases, id: \.self) { Label($0.name, systemImage: $0.icon).tag($0) }
+            }
+            .pickerStyle(.inline)
             Picker("Order", selection: $sort) { ForEach(orders, id: \.0) { Text($0.1).tag($0.0) } }
             Toggle("Highest or newest first", isOn: $descending)
             Section {
               Button("Export these as CSV") { Task { await exportShown() } }
               Button("Valuation report of these") { Task { await exportShown("report") } }
             }
-          } label: { Label("Order", systemImage: "arrow.up.arrow.down") }
+          } label: { Label("View and order", systemImage: layout.icon) }
         }
         Button(selecting ? "Done" : "Select") { selecting.toggle(); selected.removeAll() }
       }
@@ -116,11 +107,82 @@ struct CardsList: View {
     .sheet(isPresented: $filtering) { FilterSheet(filter: $filter) }
     .sheet(item: $exported) { url in ShareSheet(url: url) }
     .sheet(item: $bulk) { action in BulkSheet(action: action, keys: Array(selected)) { selecting = false; selected.removeAll() } }
-    .refreshable { await load() }
     .task(id: "\(model.revision)|\(text)|\(sort)|\(descending)|\(filter.query)") {
       try? await Task.sleep(for: .milliseconds(text.isEmpty ? 0 : 250)) // typing
       await load()
     }
+  }
+
+  /// The cards in the chosen layout. Selecting always shows the list.
+  @ViewBuilder private var shown: some View {
+    switch selecting ? .list : layout {
+    case .list: listView
+    case .grid: gridView
+    case .carousel: carouselView
+    }
+  }
+
+  private var listView: some View {
+    List(selection: selecting ? $selected : nil) {
+      if let list {
+        Section {
+          ForEach(list.cards) { card in
+            if selecting { CardRow(card: card).tag(card.key) } else { NavigationLink(value: card.key) { CardRow(card: card) } }
+          }
+        } header: {
+          filterBar
+        } footer: {
+          totals(list)
+        }
+      } else if let error {
+        Text(error).foregroundStyle(.red)
+      }
+    }
+    .listStyle(.plain)
+    .environment(\.editMode, .constant(selecting ? .active : .inactive))
+    .refreshable { await load() }
+  }
+
+  private var gridView: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 10) {
+        filterBar
+        if let error { Text(error).foregroundStyle(.red) }
+        if let list {
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 14) {
+            ForEach(list.cards) { card in
+              NavigationLink(value: card.key) { CardTile(card: card) }.buttonStyle(.plain)
+            }
+          }
+          totals(list).frame(maxWidth: .infinity)
+        }
+      }
+      .padding(.horizontal)
+    }
+    .refreshable { await load() }
+  }
+
+  /// No pull-to-refresh here: it would let the carousel move up and down as you swipe.
+  private var carouselView: some View {
+    VStack(spacing: 0) {
+      filterBar.padding(.horizontal)
+      if let error { Text(error).foregroundStyle(.red) }
+      if let list {
+        if list.cards.isEmpty { ContentUnavailableView("No cards", systemImage: "rectangle.stack") } else { CardCarousel(cards: list.cards.map(CarouselCard.init)) }
+      }
+    }
+  }
+
+  @ViewBuilder private var filterBar: some View {
+    if filter.active > 0 {
+      HStack { Text("\(filter.active) filter\(filter.active == 1 ? "" : "s")"); Spacer(); Button("Clear") { filter = CardFilter() } }
+        .font(.footnote).foregroundStyle(.secondary)
+    }
+  }
+
+  private func totals(_ list: CardList) -> some View {
+    Text("\(plural(list.matched, "card", "cards")) · \(plural(list.cardCount, "copy", "copies")) · \(usd(list.marketValue))")
+      .font(.footnote).foregroundStyle(.secondary)
   }
 
   /// Exports the cards shown (the same filters, and only the copies they pick).
@@ -308,5 +370,46 @@ struct Thumb: View {
     CardImage(url: smallImage(uri))
       .frame(width: width, height: width * 680 / 488)
       .clipShape(RoundedRectangle(cornerRadius: 3))
+  }
+}
+
+/// How Cards shows the collection.
+enum CardsLayout: String, CaseIterable {
+  case list, grid, carousel
+
+  var name: String {
+    switch self {
+    case .list: "List"
+    case .grid: "Thumbnails"
+    case .carousel: "Carousel"
+    }
+  }
+
+  var icon: String {
+    switch self {
+    case .list: "list.bullet"
+    case .grid: "square.grid.3x3"
+    case .carousel: "rectangle.stack"
+    }
+  }
+}
+
+/// A card in the thumbnails grid: its picture, with how many copies and their value.
+struct CardTile: View {
+  let card: Card
+
+  var body: some View {
+    VStack(spacing: 3) {
+      CardImage(url: URL(string: card.image_uri))
+        .aspectRatio(488.0 / 680.0, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(alignment: .topTrailing) {
+          if card.copy_count > 1 {
+            Text("×\(card.copy_count)").font(.caption2.weight(.bold)).padding(.horizontal, 5).padding(.vertical, 2)
+              .background(.black.opacity(0.7), in: Capsule()).foregroundStyle(.white).padding(4)
+          }
+        }
+      Text(usd(card.market_value)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+    }
   }
 }

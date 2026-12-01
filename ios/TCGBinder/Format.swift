@@ -27,3 +27,16 @@ func localDate(_ d: Date) -> String {
   f.dateFormat = "yyyy-MM-dd"
   return f.string(from: d)
 }
+
+/// Scryfall's large image for its normal one (a card filling the screen).
+func largeImage(_ uri: String) -> URL? { URL(string: uri.replacingOccurrences(of: "/normal/", with: "/large/")) }
+
+/// The picture of a card's back face (double-faced cards); other cards have none, so
+/// show `cardBack` instead.
+func backImage(_ uri: String) -> URL? {
+  guard uri.contains("/front/") else { return nil }
+  return URL(string: uri.replacingOccurrences(of: "/front/", with: "/back/").replacingOccurrences(of: "/normal/", with: "/large/"))
+}
+
+/// The back of a Magic card, as Scryfall has it.
+let cardBack = URL(string: "https://backs.scryfall.io/large/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg")

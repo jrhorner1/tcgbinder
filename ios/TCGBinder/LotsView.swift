@@ -11,24 +11,21 @@ struct LotsView: View {
   @State private var error: String?
 
   var body: some View {
-    NavigationStack {
-      List {
-        if !lost.isEmpty { LostLotsSection(lost: lost) }
-        let open = lots.filter(\.open), done = lots.filter { !$0.open }
-        if !open.isEmpty { Section("Open") { ForEach(open) { l in NavigationLink(value: l.id) { LotRow(lot: l) } } } }
-        if !done.isEmpty { Section("Finished") { ForEach(done) { l in NavigationLink(value: l.id) { LotRow(lot: l) } } } }
-        if lots.isEmpty && error == nil {
-          Text("A lot is cards bought together at one price: a bundle, a box, a binder. Its price is shared among its cards.").foregroundStyle(.secondary)
-        }
-        if let error { Text(error).foregroundStyle(.red) }
+    List {
+      if !lost.isEmpty { LostLotsSection(lost: lost) }
+      let open = lots.filter(\.open), done = lots.filter { !$0.open }
+      if !open.isEmpty { Section("Open") { ForEach(open) { l in NavigationLink { LotView(id: l.id) } label: { LotRow(lot: l) } } } }
+      if !done.isEmpty { Section("Finished") { ForEach(done) { l in NavigationLink { LotView(id: l.id) } label: { LotRow(lot: l) } } } }
+      if lots.isEmpty && error == nil {
+        Text("A lot is cards bought together at one price: a bundle, a box, a binder. Its price is shared among its cards.").foregroundStyle(.secondary)
       }
-      .navigationTitle("Lots")
-      .navigationDestination(for: String.self) { id in LotView(id: id) }
-      .toolbar { Button { creating = true } label: { Label("New lot", systemImage: "plus") } }
-      .sheet(isPresented: $creating) { LotForm(lot: nil) }
-      .refreshable { await load() }
-      .task(id: model.revision) { await load() }
+      if let error { Text(error).foregroundStyle(.red) }
     }
+    .navigationTitle("Lots")
+    .toolbar { Button { creating = true } label: { Label("New lot", systemImage: "plus") } }
+    .sheet(isPresented: $creating) { LotForm(lot: nil) }
+    .refreshable { await load() }
+    .task(id: model.revision) { await load() }
   }
 
   private func load() async {

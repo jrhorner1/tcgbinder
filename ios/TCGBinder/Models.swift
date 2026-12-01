@@ -138,8 +138,19 @@ struct CatalogCard: Codable, Identifiable, Hashable {
 }
 
 struct SearchResults: Decodable {
-  let cards: [CatalogCard]
-  let owned: [Int]
+  var cards: [CatalogCard]
+  var owned: [Int]
+  /// Where the next page starts; empty or absent on the last.
+  var next: String?
+}
+
+/// A set in the catalog (GET /catalog/sets), for Browse.
+struct CatalogSet: Decodable, Identifiable, Hashable {
+  let code: String
+  let name: String
+  let released: String
+  let cards: Int?
+  var id: String { code }
 }
 
 struct DataFolder: Decodable {

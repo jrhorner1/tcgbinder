@@ -1,4 +1,5 @@
-// Add: search the catalog and add copies of a printing.
+// Add: search the catalog and add copies of a printing. Opened by the + on Home and
+// Cards, and from a lot's or a list's page.
 
 import SwiftUI
 
@@ -57,12 +58,12 @@ struct AddView: View {
       }
       .listStyle(.plain)
       .navigationTitle(lot.map { "Add to \($0.name)" } ?? (listID != nil ? "Add to the list" : "Add a card"))
-      .navigationBarTitleDisplayMode(lot == nil && listID == nil ? .large : .inline)
+      .navigationBarTitleDisplayMode(.inline)
       .sheet(item: $listing) { c in AddToListSheet(card: c, listID: listID) { message in added = message } }
       .sheet(item: $watching) { c in WatchSheet(card: c) }
       .toolbar {
         ToolbarItem(placement: .primaryAction) { Button { scanning = true } label: { Label("Scan", systemImage: "camera.viewfinder") } }
-        if lot != nil || listID != nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
       }
       .fullScreenCover(isPresented: $scanning) { ScanView(lot: lots.first { $0.id == into } ?? lot) }
       .task(id: model.revision) {
@@ -142,5 +143,20 @@ struct AddSheet: View {
       done("Added \(plural(quantity, "copy", "copies")) of \(card.name).")
       dismiss()
     } catch { self.error = error.localizedDescription }
+  }
+}
+
+extension View {
+  /// The + that opens Add, for a tab's first page.
+  func addButton() -> some View { modifier(AddButton()) }
+}
+
+private struct AddButton: ViewModifier {
+  @State private var adding = false
+
+  func body(content: Content) -> some View {
+    content
+      .toolbar { ToolbarItem(placement: .topBarLeading) { Button { adding = true } label: { Label("Add cards", systemImage: "plus") } } }
+      .sheet(isPresented: $adding) { AddView() }
   }
 }

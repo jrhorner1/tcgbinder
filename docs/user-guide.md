@@ -2,13 +2,14 @@
 
 TCG Binder keeps your trading card collection on your own device, looks cards up on
 Scryfall, and tracks what you paid, what it's worth, and how complete your sets are.
-The same app runs on the desktop (macOS, Windows, Linux), on iPhone and iPad, and in a
-web browser (`tcgbinder --web`), with the same pages everywhere.
+The same app runs on the desktop (macOS, Windows, Linux) and in a web browser
+(`tcgbinder --web`), with the same pages everywhere. iPhone and iPad have their own app
+over the same collection (see On iPhone and iPad).
 
 On the desktop (and in a wide browser window) the sidebar has **Home**, your
 collection (**Magic**), **Statistics**, **Lists**, **Tools** and **Settings**, with
-**Add…** and **Scan a card** below them. On phones the tab bar at the bottom has
-**Home**, **Cards**, **Add**, **Lists**, **Tools** and **Settings**. The search box at the top of
+**Add…** and **Scan a card** below them. In a narrow browser window the tab bar at the
+bottom has **Home**, **Cards**, **Add**, **Lists**, **Tools** and **Settings**. The search box at the top of
 every page searches your cards and the catalog (see Search).
 
 ## Home
@@ -535,6 +536,24 @@ confirm. **Keep a backup of the collection** (ticked at first) backs the collect
 before deleting, so **Tools → Restore a backup…** can bring it back with its lots;
 sales, lists, the watchlist and sealed product aren't in the backup. Unticked, the backups
 are deleted too, and nothing can be brought back.
+
+## On iPhone and iPad
+
+The iPhone app has the same features, laid out for a phone:
+
+- **Tabs:** **Home**, **Cards** and **Lists**, **More** (Lots, Watchlist, Tags, Import
+  & Export, Sales, Sealed product, Backups and Settings), and the round **Search** button.
+  The **+** at the top of Home and Cards adds cards, and has **Scan**.
+- **Search** looks up any card, whether you own it or not. With nothing typed it lists
+  every set to **Browse**: open one to see all its cards in collector-number order,
+  with **All**, **Owned** or **Missing**.
+- **Cards and Browse** show cards as a **List**, **Thumbnails** or a **Carousel** (the
+  menu at the top right; each remembers its choice). In the carousel, swipe sideways
+  (a quick flick spins through many cards), tap the middle card to turn it over, and
+  swipe up for its page; swipe the page down to come back. Browse's carousel starts at
+  a set's first card, and after that at the card you were on.
+- **A card's page** shows any card, owned or not: tap its picture to turn it over, add
+  copies, watch its price or put it on a list. Tapping a card on a list opens its page.
 
 ## Where your data lives
 

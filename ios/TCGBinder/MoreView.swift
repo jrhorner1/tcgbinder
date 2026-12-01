@@ -7,7 +7,7 @@ struct MoreView: View {
     NavigationStack {
       List {
         Section {
-          NavigationLink { ListsView() } label: { Label("Lists", systemImage: "list.bullet") }
+          NavigationLink { LotsView() } label: { Label("Lots", systemImage: "shippingbox") }
           NavigationLink { WatchlistView() } label: { Label("Watchlist", systemImage: "bell") }
           NavigationLink { TagsView() } label: { Label("Tags", systemImage: "tag") }
           NavigationLink { TransferView() } label: { Label("Import & Export", systemImage: "arrow.up.arrow.down.square") }

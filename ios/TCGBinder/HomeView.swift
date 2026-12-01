@@ -88,6 +88,7 @@ struct HomeView: View {
         }
       }
       .navigationTitle("Magic: The Gathering")
+      .addButton()
       .refreshable { await load() }
       .task(id: "\(model.revision)|\(range)") { await load() }
     }

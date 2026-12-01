@@ -110,10 +110,16 @@ struct ListView: View {
       }
       Section {
         ForEach(entries) { e in
-          Button { editing = e } label: { EntryRow(entry: e) }
+          NavigationLink { CardView(key: e.card.id) } label: { EntryRow(entry: e) }
             .swipeActions {
               Button("Remove", role: .destructive) { Task { await change([["index": .number(Double(e.index)), "remove": .bool(true)]]) } }
+              Button("Change…") { editing = e }.tint(.gray)
               if min(e.owned, e.quantity) < e.quantity { Button("Add…") { buying = e.card }.tint(.blue) }
+            }
+            .contextMenu {
+              Button("Change…", systemImage: "pencil") { editing = e }
+              if min(e.owned, e.quantity) < e.quantity { Button("Add to the collection…", systemImage: "plus") { buying = e.card } }
+              Button("Remove from the list", systemImage: "trash", role: .destructive) { Task { await change([["index": .number(Double(e.index)), "remove": .bool(true)]]) } }
             }
         }
       }
