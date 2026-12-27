@@ -81,3 +81,11 @@ jobs:
         run: |
           cargo build -p tcgbinder-ffi --lib --locked --target aarch64-apple-ios-sim
           cargo build -p tcgbinder-ffi --lib --locked --target aarch64-apple-ios
+      # The iPhone app uses iOS's own encryption: no TLS library may be linked into it.
+      - name: Check that no TLS library is built in
+        run: |
+          crates=$(cargo tree -p tcgbinder-ffi --locked --target aarch64-apple-ios -e normal --prefix none --format '{p}')
+          if echo "$crates" | grep -E '^(rustls|tokio-rustls|hyper-rustls|ring|aws-lc-rs|aws-lc-sys|openssl|openssl-sys|boring|boring-sys) '; then
+            echo "The iPhone build must use iOS's own TLS (native-tls); see crates/mtg/Cargo.toml and crates/pokemon/Cargo.toml."
+            exit 1
+          fi

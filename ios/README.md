@@ -38,3 +38,7 @@ the first time.
   (the app may only open folders outside its own that way), and files iCloud Drive
   has offloaded are downloaded before the core reads them. Changing folders closes
   and reopens the core, with no restart.
+- Web connections use iOS's own encryption: pictures load through `URLSession`, and the
+  Rust core's requests go through `native-tls` (iOS's Security framework). Every other
+  platform uses rustls. The choice is made per platform in each game crate's
+  `Cargo.toml` (`crates/mtg`, `crates/pokemon`), and CI fails if a TLS library gets into the iPhone build.
