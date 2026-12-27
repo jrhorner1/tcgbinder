@@ -1,4 +1,4 @@
-# Data sources: Scryfall API, Scryfall bulk data, MTGJSON
+# Data sources: Scryfall API, Scryfall bulk data, MTGJSON, TCGdex
 
 How the app gets card data today, and whether Scryfall's daily bulk files or MTGJSON
 should replace any of it. Figures were measured on 2026-11-07.
@@ -75,3 +75,29 @@ MTGJSON for price history, as today. Two cheap improvements:
   collections, as an alternative to Scryfall bulk;
 - offer Card Kingdom / Cardmarket prices as an optional second price, since MTGJSON
   already returns them.
+
+## TCGdex (Pokémon)
+
+Pokémon cards come from [TCGdex](https://tcgdex.dev), an open-source catalog with no
+key (`crates/pokemon/src/tcgdex.rs`). Checked on 2026-12-01:
+
+| Need | Source | Cost |
+|---|---|---|
+| Search, a set's cards, other printings | GraphQL `cards(filters…)` | 1 request per 100 cards (the page size, whatever count is asked) |
+| A card in full, with prices | REST `/v2/en/cards/{id}` | 1 request per card |
+| Daily prices | the same, card by card | 1 request per card (~5 a second: a few minutes for 1,000 cards) |
+| Set list | GraphQL `sets` with each set's card IDs (to leave out sets TCGdex has no cards in, such as Jumbo cards), cached a week (`tcgdex-sets.json`) | 1 request, about 400 KB |
+| Card images | `assets.tcgdex.net`, `/high.webp` and `/low.webp` | per image viewed |
+
+- **Prices:** each card carries TCGplayer (USD, updated hourly to daily) and Cardmarket
+  (EUR, daily) prices, per printing. The app uses TCGplayer's market price (its mid
+  price when there's none). TCGdex collects these itself; the app never calls TCGplayer.
+- **No bulk prices:** list and GraphQL answers leave prices out, so pricing a
+  collection takes a request per card. TCGdex publishes no hard rate limit but asks
+  apps to be considerate; requests are spaced 200 ms apart.
+- **Pocket:** the `tcgp` series is Pokémon TCG Pocket (digital); its sets are left out.
+- **Languages:** TCGdex has Japanese and other languages (with Cardmarket prices on
+  the Japanese cards checked); the app uses English for now.
+- **Price history:** none, so Pokémon's value chart starts from the app's own daily
+  records.
+

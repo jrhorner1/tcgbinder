@@ -1,4 +1,4 @@
-// Card pictures from Scryfall, kept in memory once loaded so lists redrawing (a search,
+// Card pictures (from Scryfall or TCGdex), kept in memory once loaded so lists redrawing (a search,
 // a reload after an edit) show them at once instead of starting over.
 
 import SwiftUI
@@ -43,17 +43,67 @@ func cardPicture(_ url: URL?, fallback: URL? = nil) async -> UIImage? {
   guard let url else { return nil }
   if let cached = pictures.object(forKey: url as NSURL) { return cached }
   for candidate in [url, fallback].compactMap({ $0 }) {
-    // Twice: a list scrolling past can cancel the first try.
-    for _ in 0..<2 {
-      guard let (data, _) = try? await URLSession.shared.data(from: candidate) else {
-        if Task.isCancelled { return nil }
-        continue
-      }
-      // An answer that isn't a picture (a 404): try the fallback.
-      guard let loaded = UIImage(data: data) else { break }
+    switch await PictureLoader.shared.load(candidate) {
+    case .picture(let loaded):
       pictures.setObject(loaded, forKey: url as NSURL)
       return loaded
+    case .notPicture: continue // a 404: try the fallback
+    case .failed: return nil
     }
   }
   return nil
+}
+
+/// Downloads card pictures politely: a few at a time (a set's grid or carousel would
+/// otherwise ask the image server for dozens at once), one download per picture however
+/// many screens want it, and waiting when the server says it's busy (429 or 503).
+actor PictureLoader {
+  static let shared = PictureLoader()
+
+  enum Outcome { case picture(UIImage), notPicture, failed }
+
+  /// The most downloads at once.
+  private let limit = 6
+  private var running = 0
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+  private var inFlight: [URL: Task<Outcome, Never>] = [:]
+
+  func load(_ url: URL) async -> Outcome {
+    if let task = inFlight[url] { return await task.value }
+    let task = Task { await self.download(url) }
+    inFlight[url] = task
+    let outcome = await task.value
+    inFlight[url] = nil
+    return outcome
+  }
+
+  private func download(_ url: URL) async -> Outcome {
+    await acquire()
+    defer { release() }
+    // A file (a card back built in) or the web; a busy server is tried again after a wait.
+    for attempt in 0..<4 {
+      guard let (data, response) = try? await URLSession.shared.data(from: url) else {
+        try? await Task.sleep(for: .seconds(1))
+        continue
+      }
+      let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+      if status == 429 || status == 503 {
+        let after = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 0
+        try? await Task.sleep(for: .seconds(max(after, Double(2 << attempt))))
+        continue
+      }
+      guard status < 400, let image = UIImage(data: data) else { return .notPicture }
+      return .picture(image)
+    }
+    return .failed
+  }
+
+  private func acquire() async {
+    if running < limit { running += 1; return }
+    await withCheckedContinuation { waiting.append($0) }
+  }
+
+  private func release() {
+    if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().resume() }
+  }
 }

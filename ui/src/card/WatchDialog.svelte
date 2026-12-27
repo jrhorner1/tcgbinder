@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-  import { api, gameAPI, status } from "../lib/app.svelte";
+  import { api, gameAPI, status, usualFinish } from "../lib/app.svelte";
   import { fname, sn, usd } from "../lib/format";
   import type { CatalogCard } from "../lib/types";
   import Modal from "../components/Modal.svelte";
@@ -14,7 +14,7 @@
   let { card, finish = "", watch = null, done }: { card: CatalogCard; finish?: string; watch?: Watch | null; done: (v: boolean | null) => void } = $props();
 
   const priced = (card.finishes.length ? card.finishes : Object.keys(card.market || {}));
-  let fin = $state(watch ? watch.finish : finish || priced[0] || "nonfoil");
+  let fin = $state(watch ? watch.finish : finish || priced[0] || usualFinish());
   let kind = $state<Rule["kind"]>(watch ? watch.rule.kind : "percent");
   let value = $state(watch ? watch.rule.value : 20);
   let error = $state("");

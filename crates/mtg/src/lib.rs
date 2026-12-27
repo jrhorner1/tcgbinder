@@ -419,6 +419,29 @@ impl Game for Magic {
         Some(("View on Scryfall".into(), format!("https://scryfall.com/card/{}/{}", seg(&c.set.to_lowercase()), seg(&c.collector_number))))
     }
 
+    fn add_words(&self) -> game::AddWords {
+        use game::LotPreset as P;
+        game::AddWords {
+            search_example: "Shock, or Shock M19 for one set",
+            basics: "basic lands",
+            cards_per_pack: 14,
+            presets: &[
+                P { label: "Booster pack", packs: 1, per: 14, extra: 0, basics: 0 },
+                P { label: "Booster box", packs: 36, per: 14, extra: 0, basics: 0 },
+                P { label: "Collector booster box", packs: 12, per: 15, extra: 0, basics: 0 },
+                P { label: "Bundle", packs: 9, per: 14, extra: 1, basics: 40 },
+                P { label: "Prerelease kit", packs: 6, per: 14, extra: 1, basics: 0 },
+                P { label: "Deck builder's toolkit", packs: 4, per: 14, extra: 125, basics: 100 },
+            ],
+            list_example: "4 Lightning Bolt\n1 Sol Ring (C21) 263\n2 Shock [M19] *F*",
+        }
+    }
+
+    /// Scryfall's picture of the back of a Magic card.
+    fn card_back(&self) -> game::CardBack {
+        game::CardBack::Url("https://backs.scryfall.io/large/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg")
+    }
+
     fn price_history(&self) -> Option<&dyn PriceHistorySource> {
         Some(self)
     }

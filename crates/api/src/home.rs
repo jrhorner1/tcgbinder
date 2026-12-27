@@ -2,25 +2,73 @@
 //! Statistics, a set's page and its missing cards, and the search across games.
 
 use crate::views::{date_or_empty, points, view, views};
-use crate::{Api, Reply, Result, not_found, sales, sealed, upstream, watchlist};
+use std::collections::HashMap;
+
+use crate::{Api, Reply, Result, bad, not_found, sales, sealed, upstream, watchlist};
 use serde_json::{Value, json};
 use tcgbinder_core::collection::{
     self, Card, Query, SortKey, compute_stats, round_cents, set_options, sort_cards, statistics, tag_summaries, top_by_each,
 };
 use tcgbinder_core::dates;
-use tcgbinder_core::game::finish_names;
+use tcgbinder_core::game::{CardBack, finish_names};
 use tcgbinder_core::service::GameService;
 use tcgbinder_core::settings::choices;
 
 /// The owned cards of a set.
+/// The Value Over Time chart for `cards`, over `range` (30D, 90D, 1Y or All; 90D by
+/// default) or, with `from` and/or `to` (`YYYY-MM-DD`), that timeframe (range "Custom";
+/// no `from` is from the start, no `to` is today).
+fn value_chart(g: &GameService, cards: &[Card], st: &collection::Stats, q: &HashMap<String, String>) -> Result<Value> {
+    let get = |k: &str| q.get(k).map(|s| s.trim()).filter(|s| !s.is_empty());
+    let day =
+        |k: &str| get(k).map(|s| dates::parse(s).ok_or_else(|| bad(format!("{k} must be a date (YYYY-MM-DD), not {s:?}")))).transpose();
+    let today = dates::today();
+    let (range, vc) = if get("from").is_some() || get("to").is_some() {
+        let (from, to) = (day("from")?, day("to")?.unwrap_or(today).min(today));
+        if from.is_some_and(|f| f > to) {
+            return Err(bad("the timeframe starts after it ends"));
+        }
+        ("Custom", collection::build_value_chart_between(cards, st, &g.prices, from, to))
+    } else {
+        let range = get("range").unwrap_or(collection::DEFAULT_CHART_RANGE);
+        (range, collection::build_value_chart(cards, st, &g.prices, range, today))
+    };
+    Ok(json!({
+        "range": range, "from": date_or_empty(vc.from), "to": dates::format(vc.to),
+        "historyStart": date_or_empty(vc.history_start),
+        "marketValue": points(&vc.market_value), "pricePaid": points(&vc.price_paid), "estimate": points(&vc.estimate),
+    }))
+}
+
+/// Where a game's card back is: its address on the web, the API's copy of a picture
+/// built in (GET /api/games/{id}/card-back), or "" for none.
+fn card_back_url(g: &GameService) -> String {
+    match g.game.card_back() {
+        CardBack::None => String::new(),
+        CardBack::Url(url) => url.to_string(),
+        CardBack::Image { .. } => format!("/api/games/{}/card-back", g.game.id()),
+    }
+}
+
+/// The picture of a game's card back built into the app.
+pub(crate) fn card_back(g: &GameService) -> Result {
+    match g.game.card_back() {
+        CardBack::Image { bytes, media_type } => Ok(Reply::Image { content_type: media_type, data: bytes }),
+        _ => Err(not_found("this game has no card back built in")),
+    }
+}
+
 fn set_cards(g: &GameService, code: &str) -> Vec<Card> {
     g.store.cards_where(|c| c.set.eq_ignore_ascii_case(code))
 }
 
 impl Api {
     pub(crate) fn info(&self) -> Reply {
-        let games: Vec<Value> =
-            self.games.iter().map(|g| json!({ "ID": g.game.id(), "Name": g.game.name(), "Scan": self.scanning(g) })).collect();
+        let games: Vec<Value> = self
+            .games
+            .iter()
+            .map(|g| json!({ "ID": g.game.id(), "Name": g.game.name(), "Scan": self.scanning(g), "CardBack": card_back_url(g) }))
+            .collect();
         Reply::Json(json!({
             "name": self.name, "version": self.version, "games": games, "ranges": choices::CHART_RANGES,
             "client": self.client.as_str(), "saveExports": self.export_dir.is_some(), "opensLinks": self.open_url.is_some(),
@@ -38,11 +86,10 @@ impl Api {
         Reply::Json(json!({ "revision": revision }))
     }
 
-    pub(crate) fn home(&self, g: &GameService, range: &str) -> Reply {
+    pub(crate) fn home(&self, g: &GameService, q: &HashMap<String, String>) -> Result {
         let cards = g.store.cards();
         let st = compute_stats(&cards, &g.cached_sets(), self.main_set_only());
-        let range = if range.is_empty() { collection::DEFAULT_CHART_RANGE } else { range };
-        let vc = collection::build_value_chart(&cards, &st, &g.prices, range, dates::today());
+        let chart = value_chart(g, &cards, &st, q)?;
         let sets: Vec<Value> = st
             .by_set
             .iter()
@@ -56,7 +103,7 @@ impl Api {
             .collect();
         let top: Vec<_> = st.top_cards.iter().map(|cv| view(&cv.card)).collect();
         let src = g.game.price_history();
-        Reply::Json(json!({
+        Ok(Reply::Json(json!({
             "game": g.game.id(), "name": g.game.name(),
             "cards": st.cards, "uniqueCards": st.unique_cards, "sets": st.sets,
             "pricePaid": round_cents(st.price_paid), "pricePaidUnknown": st.price_paid_unknown,
@@ -64,14 +111,10 @@ impl Api {
             "realisedThisYear": round_cents(sales::realised_this_year(g)), "hasSales": !g.sales.all().is_empty(),
             "alerts": watchlist::alerts(g), "sealed": sealed::home_summary(g),
             "bySet": sets, "topCards": top,
-            "chart": {
-                "range": range, "from": date_or_empty(vc.from), "to": dates::format(vc.to),
-                "historyStart": date_or_empty(vc.history_start),
-                "marketValue": points(&vc.market_value), "pricePaid": points(&vc.price_paid), "estimate": points(&vc.estimate),
-            },
+            "chart": chart,
             "canLoadHistory": src.is_some(), "historyLoaded": g.prices.history_loaded_on(),
             "historyInfo": src.map_or("", |s| s.info()),
-        }))
+        })))
     }
 
     /// The Statistics page: breakdowns (each with the collection list's filter
@@ -93,17 +136,24 @@ impl Api {
         let sets: Vec<Value> = set_options(&g.store.cards()).into_iter().map(|o| json!({ "Code": o.code, "Label": o.label })).collect();
         let extra: Vec<Value> = g.game.filters().iter().map(|f| json!({ "Name": f.name, "Options": f.options })).collect();
         let (text, set) = g.game.search_hints();
+        // The card types to filter by (`card_type`): the game's Card type breakdown's.
+        let card_types = g.game.breakdowns().iter().find(|b| b.param == Some("card_type")).map_or(&[][..], |b| b.order);
         Reply::Json(json!({
+            "cardTypes": card_types,
+            "addWords": g.game.add_words(),
             "sets": sets, "rarities": g.game.rarities(), "finishes": g.game.finishes(), "finishNames": finish_names(g.game.as_ref()),
             "filters": extra, "conditions": choices::CONDITIONS, "searchHints": [text, set], "tags": g.store.tag_names(),
             "languages": g.game.languages().iter().map(|(code, name)| json!({ "code": code, "name": name })).collect::<Vec<_>>(),
         }))
     }
 
-    pub(crate) fn set_page(&self, g: &GameService, code: &str) -> Result {
+    /// A set's page: completion, value and its most valuable cards, and the value over
+    /// time of its cards (`range`, or `from`/`to`, as on Home).
+    pub(crate) fn set_page(&self, g: &GameService, code: &str, q: &HashMap<String, String>) -> Result {
         let code = code.to_uppercase();
         let cards = set_cards(g, &code);
         let st = compute_stats(&cards, &g.cached_sets(), self.main_set_only());
+        let chart = value_chart(g, &cards, &st, q)?;
         let set = st.by_set.first().ok_or_else(|| not_found(format!("no cards from set {code:?}")))?;
         let top = top_by_each(&cards, 10); // ranked by one copy
         Ok(Reply::Json(json!({
@@ -112,6 +162,7 @@ impl Api {
             "cards": set.cards, "uniqueCards": set.unique_cards,
             "pricePaid": round_cents(set.price_paid), "marketValue": round_cents(set.market_value),
             "top": top.iter().map(|cv| view(&cv.card)).collect::<Vec<_>>(),
+            "chart": chart,
         })))
     }
 

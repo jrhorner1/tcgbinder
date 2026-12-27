@@ -29,4 +29,4 @@ pub use tags::{
     is_system_tag, lot_of, lot_tag, normalize_tags, normalize_user_tags, same_tag, same_tags, split_tags, tag_summaries, tags_in_use,
     user_tags, with_spellings,
 };
-pub use value_chart::{DEFAULT_CHART_RANGE, ValueChart, build_value_chart, clip_step, end_at, range_start};
+pub use value_chart::{DEFAULT_CHART_RANGE, ValueChart, build_value_chart, build_value_chart_between, clip_step, end_at, range_start};

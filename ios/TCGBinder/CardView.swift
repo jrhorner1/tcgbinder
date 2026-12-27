@@ -8,6 +8,8 @@ import SwiftUI
 struct CardView: View {
   @Environment(AppModel.self) private var model
   let key: String
+  /// Shown under its picture already (the carousel's details): leave the picture out.
+  var showsPicture = true
   @State private var card: Card?
   /// Not in the collection: the page shows `catalog` alone.
   @State private var notOwned = false
@@ -20,7 +22,8 @@ struct CardView: View {
   /// The picture open full screen, to zoom in; and whether it opened zoomed (a double tap).
   @State private var viewing = false
   @State private var viewZoomed = false
-  @Namespace private var picturePlace
+  /// The picture shown full screen.
+  @State private var viewedURI = ""
   @State private var error: String?
   @State private var saving = false
   /// The group being edited (its index in `card.purchases`).
@@ -38,7 +41,7 @@ struct CardView: View {
   var body: some View {
     List {
       if notOwned, let catalog {
-        Section { picture(catalog.image_uri) }
+        if showsPicture { Section { picture(catalog.image_uri) } }
         Section {
           LabeledContent("Set", value: "\(catalog.set_name) (\(catalog.set.uppercased()) \(catalog.collector_number))")
           if case .string(let r)? = catalog.raw["rarity"] { LabeledContent("Rarity", value: r.capitalized) }
@@ -53,7 +56,7 @@ struct CardView: View {
         } footer: { Text("You don't own this printing.") }
         otherPrintings
       } else if let card {
-        Section { picture(card.image_uri) }
+        if showsPicture { Section { picture(card.image_uri) } }
         Section {
           LabeledContent("Set", value: "\(card.set_name) (\(card.set.uppercased()) \(card.collector_number))")
           LabeledContent("Rarity", value: card.rarity.capitalized)
@@ -84,6 +87,13 @@ struct CardView: View {
         ProgressView()
       }
     }
+    // Here on the page, not on the picture: a full-screen view presented from the
+    // picture closed itself at once while the card was turned over (its row turned
+    // in 3D), and with iOS's zoom from the picture that stopped the app.
+    .fullScreenCover(isPresented: $viewing) {
+      CardViewer(uri: viewedURI, flipped: $flipped, startZoomed: viewZoomed)
+    }
+    .transaction(value: viewing) { $0.disablesAnimations = true }
     .sheet(item: $editing) { e in
       if let card, card.purchases.indices.contains(e.index) {
         GroupEditor(card: card, index: e.index) { purchases in save(purchases) }
@@ -131,19 +141,21 @@ struct CardView: View {
       .frame(maxWidth: 300)
       .clipShape(RoundedRectangle(cornerRadius: 12))
       .contentShape(Rectangle())
-      .matchedTransitionSource(id: "picture", in: picturePlace)
-      .onTapGesture(count: 2) { viewZoomed = true; viewing = true }
+      .onTapGesture(count: 2) { view(uri, zoomed: true) }
       .onTapGesture { withAnimation(.spring(duration: 0.5)) { flipped.toggle() } }
-      .gesture(MagnifyGesture().onChanged { g in if g.magnification > 1.08, !viewing { viewZoomed = false; viewing = true } })
+      .gesture(MagnifyGesture().onChanged { g in if g.magnification > 1.08, !viewing { view(uri, zoomed: false) } })
       .accessibilityAddTraits(.isButton)
       .accessibilityLabel(flipped ? "Show the front" : "Turn the card over")
-      .accessibilityAction(named: "Look closer") { viewing = true }
+      .accessibilityAction(named: "Look closer") { view(uri, zoomed: false) }
       .frame(maxWidth: .infinity)
       .listRowBackground(Color.clear)
-      .fullScreenCover(isPresented: $viewing) {
-        CardViewer(uri: uri, flipped: $flipped, startZoomed: viewZoomed)
-          .navigationTransition(.zoom(sourceID: "picture", in: picturePlace))
-      }
+  }
+
+  /// Opens the picture full screen (zoomed in, for a double tap).
+  private func view(_ uri: String, zoomed: Bool) {
+    viewedURI = uri
+    viewZoomed = zoomed
+    viewing = true
   }
 
   /// The game's details about the card (mana cost, artist and so on).
@@ -225,24 +237,37 @@ struct CardViewer: View {
   @Environment(\.dismiss) private var dismiss
   @State private var front: UIImage?
   @State private var back: UIImage?
+  /// Faded in once open; faded out before closing.
+  @State private var shown = false
 
   var body: some View {
     ZoomingCard(image: flipped ? back ?? front : front, flipped: flipped, startZoomed: startZoomed,
-                tap: { flipped.toggle() }, close: { dismiss() })
+                tap: { flipped.toggle() }, close: close)
       .ignoresSafeArea()
       .overlay(alignment: .topTrailing) {
-        Button { dismiss() } label: {
+        Button(action: close) {
           Image(systemName: "xmark").font(.body.weight(.semibold)).padding(12).background(.ultraThinMaterial, in: Circle())
         }
         .accessibilityLabel("Close")
         .padding()
       }
+      .opacity(shown ? 1 : 0)
       .presentationBackground(.clear)
       .statusBarHidden()
+      .onAppear { withAnimation(.easeOut(duration: 0.2)) { shown = true } }
       .task {
         front = await cardPicture(largeImage(uri))
         back = await cardPicture(backImage(uri) ?? cardBack, fallback: cardBack)
       }
+  }
+
+  /// Fades out, then closes without the cover's slide.
+  private func close() {
+    withAnimation(.easeIn(duration: 0.18)) { shown = false } completion: {
+      var t = Transaction()
+      t.disablesAnimations = true
+      withTransaction(t) { dismiss() }
+    }
   }
 }
 

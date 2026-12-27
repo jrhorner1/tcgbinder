@@ -33,7 +33,7 @@ struct LotView: View {
         if lot.open {
           Section {
             Button("Add cards to it…") { adding = true }
-            Button("Put cards I own in it…") { pasting = true }
+            if !model.words.listExample.isEmpty { Button("Put cards I own in it…") { pasting = true } }
             Button("Finish the lot") { Task { await setOpen(false) } }
           } footer: { Text("Finishing shares the price among its cards.") }
         } else {

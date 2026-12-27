@@ -7,8 +7,18 @@ import UserNotifications
 @MainActor @Observable
 final class AppModel {
   let core = Core()
-  /// The game shown (one for now: Magic).
-  let game = "mtg"
+  /// The game shown, kept between launches.
+  private(set) var game = UserDefaults.standard.string(forKey: "game") ?? "mtg"
+  /// The games the app manages, once open.
+  private(set) var games: [GameInfo] = []
+  /// The game shown's words where cards are added.
+  private(set) var words = AddWords()
+  /// The settings shared with the desktop app.
+  private(set) var settings = AppSettings()
+  /// Whether the game shown's cards can be scanned.
+  var canScan: Bool { games.first { $0.id == game }?.scan ?? false }
+  /// The game shown's name.
+  var gameName: String { games.first { $0.id == game }?.name ?? "TCG Binder" }
   private(set) var ready = false
   private(set) var failure: String?
   /// Bumped after changes that other screens should show.
@@ -25,12 +35,63 @@ final class AppModel {
     ready = false
     await Task.detached { FolderAccess.restore() }.value
     failure = await core.open()
+    if failure == nil {
+      await loadGames()
+      await loadSettings()
+    }
     ready = failure == nil
     revision += 1
     poll()
   }
 
   func changed() { revision += 1 }
+
+  /// Saves changed settings (shown at once; put back if they can't be saved).
+  func save(_ new: AppSettings) async {
+    let was = settings
+    settings = new
+    struct Answer: Decodable { let settings: AppSettings }
+    do { settings = try await core.send("PUT", "/api/settings", new, as: Answer.self).settings } catch { settings = was }
+  }
+
+  private func loadSettings() async {
+    struct Answer: Decodable { let settings: AppSettings }
+    if let a = try? await core.get("/api/settings", as: Answer.self) { settings = a.settings }
+  }
+
+  /// Shows another game.
+  func show(game id: String) async {
+    guard id != game else { return }
+    game = id
+    UserDefaults.standard.set(id, forKey: "game")
+    await loadCardBack()
+    await loadWords()
+    revision += 1
+  }
+
+  /// The games, keeping the one shown if it's still there.
+  private func loadGames() async {
+    guard let info = try? await core.get("/api/info", as: Info.self) else { return }
+    games = info.games ?? []
+    if let first = games.first, !games.contains(where: { $0.id == game }) { game = first.id }
+    await loadCardBack()
+    await loadWords()
+  }
+
+  private func loadWords() async {
+    struct Answer: Decodable { let addWords: AddWords? }
+    words = (try? await core.get(gamePath("/filters"), as: Answer.self))?.addWords ?? AddWords()
+  }
+
+  /// Points `cardBack` at the game's card back. A picture built into the core is saved
+  /// to the caches folder first, so it loads like any other.
+  private func loadCardBack() async {
+    let back = games.first { $0.id == game }?.cardBack ?? ""
+    guard back.hasPrefix("/") else { cardBack = URL(string: back); return }
+    let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("card-back-\(game)")
+    if let data = try? await core.request("GET", back) { try? data.write(to: file, options: .atomic) }
+    cardBack = FileManager.default.fileExists(atPath: file.path) ? file : nil
+  }
 
   /// Every 15 seconds while the app is open: picks up changes another device or a
   /// background price check made (GET /api/status), and posts new price alerts.

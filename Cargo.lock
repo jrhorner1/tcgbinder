@@ -4232,6 +4232,7 @@ dependencies = [
  "serde_json",
  "tcgbinder-core",
  "tcgbinder-mtg",
+ "tcgbinder-pokemon",
  "tempfile",
  "tracing",
  "url",
@@ -4245,6 +4246,7 @@ dependencies = [
  "tcgbinder-api",
  "tcgbinder-core",
  "tcgbinder-mtg",
+ "tcgbinder-pokemon",
  "tcgbinder-vision",
  "tracing",
 ]
@@ -4259,8 +4261,10 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tiny_http",
  "tracing",
  "tracing-subscriber",
+ "url",
 ]
 
 [[package]]
@@ -4291,10 +4295,23 @@ dependencies = [
  "serde_json",
  "tcgbinder-core",
  "tempfile",
- "tiny_http",
  "tracing",
  "url",
  "xz2",
+]
+
+[[package]]
+name = "tcgbinder-pokemon"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tcgbinder-core",
+ "tempfile",
+ "tracing",
+ "url",
 ]
 
 [[package]]

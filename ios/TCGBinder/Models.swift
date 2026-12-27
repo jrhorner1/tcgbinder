@@ -6,6 +6,72 @@ import Foundation
 struct Info: Decodable {
   let name: String
   let version: String
+  let games: [GameInfo]?
+}
+
+/// The settings shared with the desktop app (GET and PUT /api/settings), those the
+/// phone uses. Saving sends only these; the rest keep their values.
+struct AppSettings: Codable, Equatable {
+  /// system, light or dark.
+  var theme = "system"
+  var show_images = true
+  /// The Value Over Time range Home shows first.
+  var chart_range = "90D"
+  /// main (the printed set) or all (every card the catalog lists).
+  var set_completion = "main"
+  /// daily, weekly or manual.
+  var price_refresh = "daily"
+  var default_condition = "NM"
+  /// today or none.
+  var default_date = "today"
+
+  init() {}
+  init(from d: Decoder) throws {
+    let c = try d.container(keyedBy: CodingKeys.self)
+    let base = AppSettings()
+    theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? base.theme
+    show_images = try c.decodeIfPresent(Bool.self, forKey: .show_images) ?? base.show_images
+    chart_range = try c.decodeIfPresent(String.self, forKey: .chart_range) ?? base.chart_range
+    set_completion = try c.decodeIfPresent(String.self, forKey: .set_completion) ?? base.set_completion
+    price_refresh = try c.decodeIfPresent(String.self, forKey: .price_refresh) ?? base.price_refresh
+    default_condition = try c.decodeIfPresent(String.self, forKey: .default_condition) ?? base.default_condition
+    default_date = try c.decodeIfPresent(String.self, forKey: .default_date) ?? base.default_date
+  }
+}
+
+/// The game's words where cards are added (GET /filters's addWords).
+struct AddWords: Decodable {
+  /// An example for the search box.
+  var searchExample = ""
+  /// Its free basic cards: "basic lands", "basic Energy".
+  var basics = "basic cards"
+  var cardsPerPack = 10
+  /// A sealed product's usual contents, for the lot form.
+  struct Preset: Decodable, Hashable { let label: String; let packs: Int; let per: Int; let extra: Int; let basics: Int }
+  var presets: [Preset] = []
+  /// A pasted list's example; "" when the game can't read one, so pasting isn't offered.
+  var listExample = ""
+  /// "Basic lands" for "basic lands".
+  var basicsTitle: String { basics.prefix(1).uppercased() + basics.dropFirst() }
+}
+
+/// A game the app manages.
+struct GameInfo: Decodable, Hashable, Identifiable {
+  let id: String
+  let name: String
+  /// The back of its cards: a web address, the API's copy of a picture built in
+  /// ("/api/…"), or "" for none.
+  let cardBack: String
+  /// Whether its cards can be scanned here.
+  let scan: Bool
+  enum CodingKeys: String, CodingKey { case id = "ID", name = "Name", cardBack = "CardBack", scan = "Scan" }
+  init(from d: Decoder) throws {
+    let c = try d.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try c.decode(String.self, forKey: .name)
+    cardBack = try c.decodeIfPresent(String.self, forKey: .cardBack) ?? ""
+    scan = try c.decodeIfPresent(Bool.self, forKey: .scan) ?? false
+  }
 }
 
 struct Home: Decodable {
@@ -31,6 +97,8 @@ struct Home: Decodable {
   struct Point: Decodable, Identifiable { let date: String; let value: Double; var id: String { date } }
   struct Chart: Decodable {
     let range: String
+    let from: String?
+    let to: String?
     let marketValue: [Point]
     let pricePaid: [Point]
     let estimate: [Point]
@@ -120,6 +188,9 @@ struct CatalogCard: Codable, Identifiable, Hashable {
   var raw: [String: JSONValue] = [:]
 
   enum CodingKeys: String, CodingKey { case id, name, set, set_name, collector_number, image_uri, finishes, market }
+
+  /// Its key in the collection (which opens its page): the API's `key`, else its ID.
+  var key: String { if case .string(let k)? = raw["key"] { k } else { id } }
 
   init(from d: Decoder) throws {
     let c = try d.container(keyedBy: CodingKeys.self)
@@ -220,11 +291,17 @@ struct Lot: Decodable, Identifiable, Hashable {
 /// What the collection's filters can choose from (GET /filters); the app uses some.
 struct Filters: Decodable {
   struct Set: Decodable, Hashable { let Code: String; let Label: String }
+  /// One of the game's own filters (Magic's Color, Pokémon's Type), by its name.
+  struct GameFilter: Decodable, Hashable { let Name: String; let Options: [String] }
+  struct Language: Decodable, Hashable { let code: String; let name: String }
   let sets: [Set]
   let rarities: [String]
   let finishes: [String]
   let conditions: [String]
   let tags: [String]
+  let filters: [GameFilter]?
+  let cardTypes: [String]?
+  let languages: [Language]?
 }
 
 /// A list's totals (GET /lists).

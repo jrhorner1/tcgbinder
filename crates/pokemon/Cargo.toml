@@ -1,0 +1,25 @@
+[package]
+name = "tcgbinder-pokemon"
+description = "The Pokémon Trading Card Game for TCG Binder: the TCGdex card catalog and prices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+tcgbinder-core.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+url = "2"
+
+[features]
+# The fake TCGdex in `testing`, for other crates' tests.
+testing = ["tcgbinder-core/testing"]
+
+[dev-dependencies]
+tcgbinder-core = { workspace = true, features = ["testing"] }
+tempfile.workspace = true

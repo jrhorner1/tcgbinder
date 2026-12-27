@@ -379,8 +379,9 @@ impl GameService {
     }
 
     /// Prices the given cards from the game's catalog (only those still unpriced in the
-    /// collection). A failure is logged: the next price refresh tries again.
-    pub(crate) fn price_cards(&self, ids: &[String]) {
+    /// collection): for cards imported, or added from search results without prices. A
+    /// failure is logged: the next price refresh tries again.
+    pub fn price_cards(&self, ids: &[String]) {
         let ids: Vec<String> = ids.iter().filter(|id| self.store.get(id).is_some_and(|c| c.market.is_empty())).cloned().collect();
         let updated = self.game.refresh(&ids, &mut |_, _| {}).and_then(|u| self.store.update_catalog(&u, &dates::today_string()));
         match updated {

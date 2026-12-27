@@ -21,7 +21,7 @@ pub const LOG_FILE: &str = "tcgbinder.log";
 
 /// The games the app manages. Each is its own crate; add new games here.
 pub fn games() -> Vec<Box<dyn Game>> {
-    vec![Box::new(tcgbinder_mtg::Magic::default())]
+    vec![Box::new(tcgbinder_mtg::Magic::default()), Box::new(tcgbinder_pokemon::Pokemon::default())]
 }
 
 /// How the app was started.

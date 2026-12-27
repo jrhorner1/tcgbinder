@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 tcgbinder-core.workspace = true
 tcgbinder-mtg.workspace = true
+tcgbinder-pokemon.workspace = true
 tcgbinder-vision.workspace = true
 tcgbinder-api.workspace = true
 anyhow.workspace = true

@@ -90,6 +90,8 @@ crates/core/        game-neutral: cards, copies, the collection file, records fi
                     history, stats, filters, settings, data folders, the Game trait, GameService
 crates/mtg/         Magic: Scryfall client, CSV/list importer, MTGJSON price history, scan
                     matching, and the fake servers tests use (`testing` feature)
+crates/pokemon/     Pokémon: TCGdex client (cards, prices), the built-in card back, and a
+                    fake TCGdex (`testing` feature)
 crates/vision/      Apple Vision (Objective-C, built with cc): text off a card photo
 crates/app/         starting the app (games(), folders, settings, the API), for every front end
 crates/ffi/         the C interface the iPhone app calls the API through (staticlib + header)
@@ -98,8 +100,8 @@ ios/                the iPhone app: SwiftUI, Xcode project generated from projec
 
 How the crates depend on each other:
 - **`core`** depends on nothing else in the workspace.
-- **`mtg`, `api` and `vision`** each depend only on `core`. `api` uses `mtg` only in
-  its tests, through the `testing` feature.
+- **`mtg`, `pokemon`, `api` and `vision`** each depend only on `core`. `api` uses
+  `mtg` and `pokemon` only in its tests, through their `testing` features.
 - **`app`** joins them all, and registers each game in `games()` in
   `crates/app/src/lib.rs`. **`src-tauri`** (desktop, `--web`) and **`ffi`** (iPhone)
   each start the app through it.
@@ -145,8 +147,11 @@ More: `docs/architecture.md`, `docs/web-api.md`, `docs/data-sources.md`.
   checked in `Api::handle`; it stops other web pages changing the collection). The
   UI's `api()` adds it; the test helpers in `crates/api/src/tests/mod.rs` do too.
 - **Tests never call live services.** They use the fake servers in
-  `crates/mtg/src/testing.rs`. A new Scryfall query shape needs the fake taught to
+  `crates/mtg/src/testing.rs` and `crates/pokemon/src/testing.rs` (both built on
+  `core::testing`). A new Scryfall or TCGdex query shape needs the fake taught to
   answer it.
+- **TCGdex is paced too** (200 ms between requests, a 429 waits then retries once).
+  Use the client in `crates/pokemon/src/tcgdex.rs`.
 - **Scryfall is rate-limited** (requests spaced ~110 ms, ~550 ms on search paths; a
   429 waits 30 s, or `Retry-After`, then retries once). Always use the client in
   `crates/mtg/src/scryfall/`, never a raw `reqwest`.
@@ -194,6 +199,7 @@ More: `docs/architecture.md`, `docs/web-api.md`, `docs/data-sources.md`.
 | The `Game` trait / the service for one game | `crates/core/src/game.rs` / `service.rs` |
 | Reading and writing files on disk | `crates/core/src/jsonfile.rs` |
 | Scryfall client, importer, MTGJSON, scan, fakes | `crates/mtg/src/` |
+| TCGdex client, Pokémon, its fake | `crates/pokemon/src/` |
 | `games()`, opening the app's folders and games | `crates/app/src/lib.rs` |
 | Desktop app / the web server | `src-tauri/src/lib.rs` / `web.rs` |
 | iPhone app (SwiftUI) / its bridge to the API | `ios/TCGBinder/` / `crates/ffi/` |

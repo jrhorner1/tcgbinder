@@ -278,6 +278,10 @@ impl Api {
         req.purchase.add(&mut c);
         let key = card_key(&c);
         let (new_cards, already_owned) = g.store.add_cards(vec![c.clone()]).map_err(internal)?;
+        // A search result may come without prices (Pokémon's do): look them up now.
+        if c.market.is_empty() {
+            g.price_cards(std::slice::from_ref(&c.id));
+        }
         tracing::info!(game = g.game.id(), card = c.name, copies = c.copy_count(), already_owned = already_owned > 0, "card added");
         let mut answer = json!({ "key": key, "newCards": new_cards, "alreadyOwned": already_owned });
         if let Some(lot) = lot {

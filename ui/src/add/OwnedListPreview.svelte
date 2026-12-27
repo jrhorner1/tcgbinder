@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import { api, gameAPI, loadFilters, status, whileRunning } from "../lib/app.svelte";
+  import { api, gameAPI, loadFilters, status, usualFinish, whileRunning } from "../lib/app.svelte";
   import { fname, plural } from "../lib/format";
   import type { Lot } from "../lib/types";
 
@@ -25,7 +25,7 @@
   const inLots = $derived(match.lines.reduce((n, l) => n + Math.min(l.inLots, l.wanted - count(l)), 0));
   const short = $derived(match.lines.filter((l) => l.missing));
   const count = (l: OwnedLine) => l.found.reduce((n, f) => n + f.quantity, 0);
-  const printing = (f: OwnedFound) => `${f.set.toUpperCase()} ${f.number}${f.finish !== "nonfoil" ? ` ${fname(f.finish)}` : ""}`;
+  const printing = (f: OwnedFound) => `${f.set.toUpperCase()} ${f.number}${f.finish !== usualFinish() ? ` ${fname(f.finish)}` : ""}`;
 
   async function apply() {
     busy = true;

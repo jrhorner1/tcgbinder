@@ -32,6 +32,13 @@ export const app = $state({
 export const info = () => app.info as Info;
 export const settings = () => app.settings as Settings;
 export const filters = () => app.filters as Filters;
+/** The game's words where cards are added (its example search, packs, basic cards). */
+export const addWords = () => app.filters?.addWords ?? { searchExample: "", basics: "basic cards", cardsPerPack: 10, presets: [], listExample: "" };
+/** "Basic lands" for "basic lands". */
+export const basicsTitle = () => addWords().basics.replace(/^./, (c) => c.toUpperCase());
+
+/** The game's usual finish (Magic's "nonfoil", Pokémon's "normal"). */
+export const usualFinish = () => app.filters?.finishes[0] ?? "";
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }

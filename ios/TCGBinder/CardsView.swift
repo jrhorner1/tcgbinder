@@ -226,6 +226,22 @@ struct FilterSheet: View {
               ForEach(lots) { Text("📦 \($0.name)").tag($0.id) }
             }
           }
+          Section("Card") {
+            if let types = c.cardTypes, !types.isEmpty {
+              Picker("Card type", selection: extra("card_type")) { Text("Any").tag(""); ForEach(types, id: \.self) { Text($0).tag($0) } }
+            } else {
+              TextField("Card type (e.g. Trainer)", text: extra("card_type")).textInputAutocapitalization(.never)
+            }
+            ForEach(c.filters ?? [], id: \.self) { f in
+              Picker(f.Name, selection: extra("f.\(f.Name)")) {
+                Text("Any").tag("")
+                ForEach(f.Options, id: \.self) { Text(optionName(f.Name, $0)).tag($0) }
+              }
+            }
+            if let langs = c.languages, langs.count > 1 {
+              Picker("Language", selection: extra("language")) { Text("Any").tag(""); ForEach(langs, id: \.self) { Text($0.name).tag($0.code) } }
+            }
+          }
           Section {
             ForEach(c.tags, id: \.self) { t in
               Button {
@@ -258,6 +274,22 @@ struct FilterSheet: View {
         lots = (try? await model.core.get(model.gamePath("/lots"), as: [Lot].self)) ?? []
       }
     }
+  }
+}
+
+extension FilterSheet {
+  /// One of the filters kept by its GET /cards parameter ("" for any).
+  func extra(_ key: String) -> Binding<String> {
+    Binding(get: { filter.extra[key] ?? "" }, set: { v in
+      let v = v.trimmingCharacters(in: .whitespaces)
+      if v.isEmpty { filter.extra[key] = nil } else { filter.extra[key] = v }
+    })
+  }
+
+  /// A filter's choice as players say it: Magic's colour letters by name.
+  func optionName(_ filter: String, _ option: String) -> String {
+    guard filter.hasPrefix("Color") else { return option }
+    return ["W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green"][option] ?? option
   }
 }
 
@@ -363,13 +395,17 @@ struct CardRow: View {
 
 /// A card's small picture.
 struct Thumb: View {
+  @Environment(AppModel.self) private var model
   let uri: String
   var width: CGFloat = 34
 
   var body: some View {
-    CardImage(url: smallImage(uri))
-      .frame(width: width, height: width * 680 / 488)
-      .clipShape(RoundedRectangle(cornerRadius: 3))
+    // Settings → Show pictures in lists.
+    if model.settings.show_images {
+      CardImage(url: smallImage(uri))
+        .frame(width: width, height: width * 680 / 488)
+        .clipShape(RoundedRectangle(cornerRadius: 3))
+    }
   }
 }
 

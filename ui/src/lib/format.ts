@@ -52,7 +52,7 @@ export const choiceNames: Record<string, Record<string, string>> = {
   theme: { system: "Match system", light: "Light", dark: "Dark" },
   text_size: { small: "Small", normal: "Normal", large: "Large", larger: "Larger" },
   card_order: { name: "By name", newest: "By set, newest first", oldest: "By set, oldest first", value: "Most valuable first" },
-  set_completion: { main: "The printed set (e.g. 280 cards)", all: "Every card Scryfall lists (variants too)" },
+  set_completion: { main: "The printed set (e.g. 280 cards)", all: "Every card the catalog lists (variants too)" },
   chart_range: { "30D": "30 days", "90D": "90 days", "1Y": "1 year", All: "All time" },
   price_refresh: { daily: "Daily", weekly: "Weekly", manual: "Only when I ask" },
   default_condition: { NM: "NM — Near Mint", LP: "LP — Lightly Played", MP: "MP — Moderately Played", HP: "HP — Heavily Played", DMG: "DMG — Damaged" },

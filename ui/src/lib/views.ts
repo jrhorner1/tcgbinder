@@ -1,7 +1,7 @@
 // Showing cards as pictures: the thumbnails grid and the carousel (Collection and
 // Browse), the card's other side, and which view each page last used.
 
-import { store } from "./app.svelte";
+import { app, store } from "./app.svelte";
 
 /** A card in the grid or the carousel: one you own, or a catalog printing. */
 export interface ViewCard {
@@ -20,15 +20,20 @@ export interface ViewCard {
   dim?: boolean;
 }
 
-/** Scryfall's large picture for its normal one (a card shown big). */
+/** The large picture for a card's usual one (a card shown big): Scryfall's large
+ *  one; TCGdex's usual one is already large. */
 export const largeImage = (uri: string) => uri.replace("/normal/", "/large/");
 
-/** The back of a Magic card, as Scryfall has it: the back of every one-faced card. */
-export const CARD_BACK = "https://backs.scryfall.io/large/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg";
+/** The small picture for a card's usual one (a list row): Scryfall's small one, or
+ *  TCGdex's low one. */
+export const smallImage = (uri: string) => uri.replace("/normal/", "/small/").replace(/\/high\.(webp|png|jpg)$/, "/low.$1");
+
+/** The back of the game's cards (the back of every one-faced card), or "". */
+export const cardBack = () => app.info?.games.find((g) => g.ID === app.game)?.CardBack ?? "";
 
 /** A double-faced card's other face (Scryfall keeps it beside the front, under
- *  /back/); one-faced cards have none there, and show CARD_BACK instead. */
-export const backImage = (uri: string) => (uri.includes("/front/") ? largeImage(uri).replace("/front/", "/back/") : CARD_BACK);
+ *  /back/); one-faced cards have none there, and show the card back instead. */
+export const backImage = (uri: string) => (uri.includes("/front/") ? largeImage(uri).replace("/front/", "/back/") : cardBack());
 
 /** The view a page shows, kept in the browser: `name` is the page's, `fallback` the
  *  first time. */

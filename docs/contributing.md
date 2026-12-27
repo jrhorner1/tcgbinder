@@ -151,6 +151,8 @@ type) that holds it.
 | `crates/mtg/src/mtgjson.rs` | Price history and sealed products from MTGJSON | You change price history |
 | `crates/mtg/src/scan.rs`, `crates/vision/` | Reading a card from a photo | You change scanning |
 | `crates/mtg/src/testing.rs` | Fake Scryfall and MTGJSON servers for tests | A test needs another fake answer |
+| `crates/pokemon/src/lib.rs`, `tcgdex.rs` | Pokémon: `Pokemon` implements `Game`; the TCGdex client | You change something Pokémon-specific |
+| `crates/pokemon/src/testing.rs` | A fake TCGdex for tests | A test needs another fake answer |
 | `src-tauri/src/main.rs` | Command-line flags | You add a flag |
 | `src-tauri/src/lib.rs` | The desktop app: folders, logging, the window, the `tcgb://` scheme | You change how the app starts |
 | `src-tauri/src/web.rs` | The `--web` server | You change the web server |

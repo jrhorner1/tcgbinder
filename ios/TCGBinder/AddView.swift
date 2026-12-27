@@ -53,7 +53,7 @@ struct AddView: View {
         } else if let error {
           Text(error).foregroundStyle(.red)
         } else {
-          Text("Search for a card by name, or a name and set code (Shock M19).").foregroundStyle(.secondary)
+          Text(model.words.searchExample.isEmpty ? "Search for a card by name." : "Search for a card by name (e.g. \(model.words.searchExample)).").foregroundStyle(.secondary)
         }
       }
       .listStyle(.plain)
@@ -62,7 +62,9 @@ struct AddView: View {
       .sheet(item: $listing) { c in AddToListSheet(card: c, listID: listID) { message in added = message } }
       .sheet(item: $watching) { c in WatchSheet(card: c) }
       .toolbar {
-        ToolbarItem(placement: .primaryAction) { Button { scanning = true } label: { Label("Scan", systemImage: "camera.viewfinder") } }
+        if model.canScan {
+          ToolbarItem(placement: .primaryAction) { Button { scanning = true } label: { Label("Scan", systemImage: "camera.viewfinder") } }
+        }
         ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
       }
       .fullScreenCover(isPresented: $scanning) { ScanView(lot: lots.first { $0.id == into } ?? lot) }
@@ -124,7 +126,10 @@ struct AddSheet: View {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) { Button("Add") { Task { await add() } } }
       }
-      .onAppear { finish = card.finishes.first ?? "nonfoil" }
+      .onAppear {
+        finish = card.finishes.first ?? "nonfoil"
+        condition = model.settings.default_condition
+      }
     }
     .presentationDetents([.medium, .large])
   }
@@ -134,7 +139,8 @@ struct AddSheet: View {
       let card: CatalogCard; let quantity: Int; let finish: String; let condition: String
       let price_paid: Double; let acquired_date: String; let lot: String; let tags: [String]
     }
-    let today = localDate(Date())
+    // Settings → Acquired date: today, or left empty.
+    let today = model.settings.default_date == "none" ? "" : localDate(Date())
     let body = Body(card: card, quantity: quantity, finish: finish, condition: condition,
                     price_paid: Double(paid.replacingOccurrences(of: ",", with: ".")) ?? 0, acquired_date: today, lot: lot?.id ?? "", tags: [])
     do {
