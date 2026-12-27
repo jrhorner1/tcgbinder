@@ -1,7 +1,7 @@
 <!-- Editing a lot: its name, price, date, how many cards it holds, and how its price is
      split among them. Answers the saved lot. -->
 <script lang="ts">
-  import { api, gameAPI, status } from "../lib/app.svelte";
+  import { addWords, api, basicsTitle, gameAPI, status } from "../lib/app.svelte";
   import { plural } from "../lib/format";
   import type { Lot } from "../lib/types";
   import Modal from "../components/Modal.svelte";
@@ -15,7 +15,7 @@
   let kind = $state<Lot["count"]["kind"]>(c.kind);
   let cards = $state(c.kind === "known" ? c.cards : 0);
   let packs = $state(c.kind === "bundle" ? c.packs : 9);
-  let perPack = $state(c.kind === "bundle" ? c.cards_per_pack : 14);
+  let perPack = $state(c.kind === "bundle" ? c.cards_per_pack : addWords().cardsPerPack);
   let extra = $state(c.kind === "bundle" ? c.extra_cards : 0);
   let lands = $state(c.kind === "bundle" ? c.lands : 0);
   let share = $state(c.kind === "bundle" ? c.lands_share_cost : false);
@@ -62,8 +62,8 @@
       <label for="lot-packs">Packs</label><input id="lot-packs" type="number" min="0" step="1" bind:value={packs} />
       <label for="lot-per">Cards per pack</label><input id="lot-per" type="number" min="0" step="1" bind:value={perPack} />
       <label for="lot-extra">Other cards</label><input id="lot-extra" type="number" min="0" step="1" bind:value={extra} />
-      <label for="lot-lands">Basic lands</label><input id="lot-lands" type="number" min="0" step="1" bind:value={lands} />
-      <span></span><label class="check"><input type="checkbox" bind:checked={share} /> Lands share the cost</label>
+      <label for="lot-lands">{basicsTitle()}</label><input id="lot-lands" type="number" min="0" step="1" bind:value={lands} />
+      <span></span><label class="check"><input type="checkbox" bind:checked={share} /> {basicsTitle()} share the cost</label>
     {/if}
     <label for="lot-split">Split the cost</label>
     <select id="lot-split" bind:value={split}>

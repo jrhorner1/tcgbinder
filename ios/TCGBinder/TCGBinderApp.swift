@@ -17,6 +17,8 @@ struct TCGBinderApp: App {
             Tab("More", systemImage: "ellipsis") { MoreView() }
             Tab("Search", systemImage: "magnifyingglass", role: .search) { SearchView() }
           }
+          // Another game starts every tab afresh.
+          .id(model.game)
         } else if let failure = model.failure {
           ContentUnavailableView {
             Label("TCG Binder can't start", systemImage: "exclamationmark.triangle")
@@ -34,6 +36,7 @@ struct TCGBinderApp: App {
         }
       }
       .environment(model)
+      .preferredColorScheme(model.settings.theme == "light" ? .light : model.settings.theme == "dark" ? .dark : nil)
       .task { await model.start() }
     }
   }

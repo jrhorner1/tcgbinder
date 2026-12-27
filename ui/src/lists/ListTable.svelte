@@ -12,6 +12,7 @@
 <script lang="ts">
   import type { SvelteSet } from "svelte/reactivity";
   import { fname, plural, usd } from "../lib/format";
+  import { usualFinish } from "../lib/app.svelte";
   import Thumb from "../components/Thumb.svelte";
   import ChoiceCell from "../collection/ChoiceCell.svelte";
   import TextCell from "../collection/TextCell.svelte";
@@ -41,7 +42,7 @@
   const have = (e: Entry) => Math.min(e.owned, e.quantity);
   const totals = $derived(entries.reduce((t, e) => ({ wanted: t.wanted + e.quantity, owned: t.owned + have(e), value: t.value + (e.price || 0) * e.quantity }),
     { wanted: 0, owned: 0, value: 0 }));
-  const finishes = (e: Entry): [string, string][] => [["", "Any"], ...(e.card.finishes.length ? e.card.finishes : ["nonfoil"]).map((f) => [f, fname(f)] as [string, string])];
+  const finishes = (e: Entry): [string, string][] => [["", "Any"], ...(e.card.finishes.length ? e.card.finishes : [usualFinish()]).map((f) => [f, fname(f)] as [string, string])];
 
   const allTicked = $derived(entries.length > 0 && entries.every((e) => selection.has(e.index)));
   function tickAll() {

@@ -135,7 +135,7 @@ struct Error {
     message: String,
 }
 
-fn bad(msg: impl Into<String>) -> Error {
+pub(crate) fn bad(msg: impl Into<String>) -> Error {
     Error { status: StatusCode::BAD_REQUEST, message: msg.into() }
 }
 
@@ -160,6 +160,11 @@ enum Reply {
         name: String,
         content_type: &'static str,
         data: Vec<u8>,
+    },
+    /// A picture built into the app, shown in place (and kept by the browser).
+    Image {
+        content_type: &'static str,
+        data: &'static [u8],
     },
 }
 
@@ -257,6 +262,11 @@ impl Api {
                 .header(header::CACHE_CONTROL, "no-store")
                 .body(data)
                 .unwrap(),
+            Ok(Reply::Image { content_type, data }) => http::Response::builder()
+                .header(header::CONTENT_TYPE, content_type)
+                .header(header::CACHE_CONTROL, "max-age=86400")
+                .body(data.to_vec())
+                .unwrap(),
             Err(e) => json_response(e.status, &json!({ "error": e.message })),
         };
         tracing::debug!(method = %req.method(), path, status = resp.status().as_u16(), ms = start.elapsed().as_millis() as u64, "api");
@@ -292,10 +302,11 @@ impl Api {
                 let key = q.get("key").map_or("", String::as_str);
                 match (m.as_str(), rest) {
                     // home.rs
-                    ("GET", ["home"]) => Ok(self.home(g, q.get("range").map_or("", String::as_str))),
+                    ("GET", ["home"]) => self.home(g, &q),
                     ("GET", ["filters"]) => Ok(self.filters(g)),
+                    ("GET", ["card-back"]) => home::card_back(g),
                     ("GET", ["stats"]) => Ok(self.statistics(g)),
-                    ("GET", ["set"]) => self.set_page(g, q.get("code").map_or("", String::as_str)),
+                    ("GET", ["set"]) => self.set_page(g, q.get("code").map_or("", String::as_str), &q),
                     ("GET", ["missing"]) => self.missing(g, q.get("set").map_or("", String::as_str)),
                     // collection.rs
                     ("GET", ["cards"]) => self.cards(g, &q),

@@ -2,7 +2,7 @@
      card back for a card with one face. The back is loaded ahead, so it's there when the
      card turns. -->
 <script lang="ts">
-  import { backImage, CARD_BACK, largeImage } from "../lib/views";
+  import { backImage, cardBack, largeImage } from "../lib/views";
 
   let { uri, name, flipped = false, large = true }: { uri: string; name: string; flipped?: boolean; large?: boolean } = $props();
   let back = $derived(backImage(uri));
@@ -13,7 +13,7 @@
 
 <div class="flip" class:flipped>
   <img class="face front" src={large ? largeImage(uri) : uri} alt={name} loading="lazy" decoding="async" draggable="false" />
-  <img class="face back" src={noBack ? CARD_BACK : back} alt="" loading="lazy" decoding="async" draggable="false" onerror={() => { noBack = true; }} />
+  <img class="face back" src={noBack ? cardBack() : back} alt="" loading="lazy" decoding="async" draggable="false" onerror={() => { noBack = true; }} />
 </div>
 
 <style>

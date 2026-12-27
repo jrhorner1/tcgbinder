@@ -20,6 +20,7 @@ crates/core            game-neutral: cards and their copies (collection/), the c
                        folder (datafolder.rs), single-instance lock
 crates/mtg             Magic: Scryfall catalog, CSV and card-list importer, MTGJSON price history,
                        scan matching
+crates/pokemon         Pokémon: the TCGdex catalog and its prices, the card back
 crates/vision          Apple's Vision framework reading text off a card photo (Objective-C)
 ```
 
@@ -119,8 +120,10 @@ Game-specific card fields (Magic's mana cost, colors, Oracle ID) live in `Card::
 stored as each card's `"attrs"` object, so the collection format is shared while each
 game keeps its own data.
 
-To add a game: create a crate like `crates/mtg`, implement the trait, and add it to
-`games()` in `src-tauri/src/lib.rs`. It gets its own folder, `<data>/<id>/`.
+To add a game: create a crate like `crates/mtg` or `crates/pokemon`, implement the
+trait, and add it to `games()` in `crates/app/src/lib.rs`. It gets its own folder,
+`<data>/<id>/`. `Game::card_back` gives the picture of the back of its cards: a web
+address, or a picture built in that the API serves (`GET /api/games/{id}/card-back`).
 
 ## Data files
 

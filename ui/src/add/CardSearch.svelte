@@ -2,7 +2,7 @@
      how many, finish, condition and Add. After an Add the text is selected, so typing
      searches for the next card. -->
 <script lang="ts" module>
-  import { api, failed, filters, gameAPI } from "../lib/app.svelte";
+  import { addWords, api, failed, filters, gameAPI, usualFinish } from "../lib/app.svelte";
   export interface Picked { quantity: number; finish: string; condition: string }
   interface CatalogSet { code: string; name: string; released: string }
   // The catalog's sets, loaded once for the set menu.
@@ -46,7 +46,7 @@
     const d = addDefaults();
     return found.map((card, i) => ({
       card, owned: owned[i], qty: 1, busy: false,
-      finish: card.finishes.includes(d.finish || "") ? d.finish! : card.finishes[0] || "nonfoil",
+      finish: card.finishes.includes(d.finish || "") ? d.finish! : card.finishes[0] || usualFinish(),
       condition: d.condition || "NM",
     }));
   }
@@ -102,7 +102,7 @@
         </div>
         <div class="controls">
           <input type="number" min="1" step="1" bind:value={r.qty} aria-label="How many {r.card.name}" />
-          <select aria-label="Finish" bind:value={r.finish}>{#each r.card.finishes.length ? r.card.finishes : ["nonfoil"] as f}<option value={f}>{fname(f)}</option>{/each}</select>
+          <select aria-label="Finish" bind:value={r.finish}>{#each r.card.finishes.length ? r.card.finishes : [usualFinish()] as f}<option value={f}>{fname(f)}</option>{/each}</select>
           <select aria-label="Condition" bind:value={r.condition}>{#each filters().conditions as c}<option value={c}>{c}</option>{/each}</select>
           <button type="button" class="primary" disabled={r.busy} onclick={async () => {
             r.busy = true;
@@ -120,7 +120,7 @@
         </div>
       </div>
     {:else}
-      <p class="muted empty">{searched ? "No cards found." : "Search for a card by name, or a name and set code (e.g. Shock M19)."}</p>
+      <p class="muted empty">{searched ? "No cards found." : `Search for a card by name${addWords().searchExample ? ` (e.g. ${addWords().searchExample})` : ""}.`}</p>
     {/each}
     {#if next}<button type="button" onclick={() => run(true)}>More results</button>{/if}
   </div>

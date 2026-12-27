@@ -38,25 +38,46 @@ pub struct ValueChart {
 
 /// Computes the chart for `cards` over the named range.
 pub fn build_value_chart(cards: &[Card], st: &Stats, prices: &PriceHistory, range: &str, today: NaiveDate) -> ValueChart {
-    let from = range_start(range, today);
+    build_value_chart_between(cards, st, prices, range_start(range, today), today)
+}
+
+/// The chart from `from` (`None`: from the start) to `to`, for a custom timeframe.
+pub fn build_value_chart_between(cards: &[Card], st: &Stats, prices: &PriceHistory, from: Option<NaiveDate>, to: NaiveDate) -> ValueChart {
     let history_start = prices.start();
-    let mut vc = ValueChart { from, to: today, history_start, ..Default::default() };
+    let mut vc = ValueChart { from, to, history_start, ..Default::default() };
     if let Some(market_from) = from.or(history_start) {
-        vc.market_value = prices.market_series(cards, market_from, today);
+        vc.market_value = prices.market_series(cards, market_from, to);
     }
-    vc.price_paid = clip_step(&st.price_paid_history, from, today);
+    vc.price_paid = end_by(clip_step(&st.price_paid_history, from, to), to);
     let before_history = match (history_start, from) {
         (Some(h), Some(f)) => f < h,
         _ => true,
     };
     if before_history {
-        let est = clip_step(&st.value_history, from, today);
-        vc.estimate = match history_start {
-            Some(h) => end_at(&est, h), // real prices take over from here
-            None => est,
-        };
+        let est = clip_step(&st.value_history, from, to);
+        vc.estimate = end_by(
+            match history_start {
+                Some(h) => end_at(&est, h), // real prices take over from here
+                None => est,
+            },
+            to,
+        );
     }
     vc
+}
+
+/// Cuts a step series at `to` (a timeframe ending before today), ending it with the
+/// value in effect that day. A series that ends by `to` is kept as it is.
+fn end_by(points: Vec<TimePoint>, to: NaiveDate) -> Vec<TimePoint> {
+    if points.last().is_none_or(|p| p.date <= to) {
+        return points;
+    }
+    let before = points.iter().rposition(|p| p.date <= to);
+    let mut out: Vec<TimePoint> = before.map_or_else(Vec::new, |i| points[..=i].to_vec());
+    if let Some(last) = out.last().copied().filter(|l| l.date < to) {
+        out.push(TimePoint { date: to, value: last.value });
+    }
+    out
 }
 
 /// Limits a step series to dates on or after `from`, starting with the value in effect
@@ -110,6 +131,17 @@ mod tests {
 
     fn tp(d: &str, v: f64) -> TimePoint {
         TimePoint { date: day(d), value: v }
+    }
+
+    #[test]
+    fn a_timeframe_ending_earlier() {
+        let s = vec![tp("2024-01-01", 1.0), tp("2024-02-01", 2.0), tp("2024-03-01", 3.0)];
+        assert_eq!(
+            pts(&end_by(s.clone(), day("2024-02-15"))),
+            [("2024-01-01".into(), 1.0), ("2024-02-01".into(), 2.0), ("2024-02-15".into(), 2.0)]
+        );
+        assert_eq!(end_by(s.clone(), day("2024-03-01")), s, "nothing after the end: unchanged");
+        assert!(end_by(s, day("2023-12-01")).is_empty(), "all of it after the end");
     }
 
     #[test]

@@ -2,7 +2,7 @@
      eBay lot…) and then the cards in it, all in one place. Answers true when anything
      was added. -->
 <script lang="ts">
-  import { api, failed, gameAPI, loadLots, status, whileRunning } from "../lib/app.svelte";
+  import { addWords, api, basicsTitle, failed, gameAPI, loadLots, status, whileRunning } from "../lib/app.svelte";
   import { askDialog } from "../lib/dialogs.svelte";
   import { addCard, addDefaults, gameInfo } from "../lib/cards";
   import { fname, plural, sn, today, usd, usd4 } from "../lib/format";
@@ -21,16 +21,9 @@
     done: (changed: boolean | null) => void;
   } = $props();
 
-  // The standard contents the lot form's small buttons fill in: packs × cards per
-  // pack, other cards (a promo, a toolkit's extra cards) and basic lands.
-  const PRESETS = [
-    { label: "Booster pack", packs: 1, per: 14, extra: 0, lands: 0 },
-    { label: "Booster box", packs: 36, per: 14, extra: 0, lands: 0 },
-    { label: "Collector booster box", packs: 12, per: 15, extra: 0, lands: 0 },
-    { label: "Bundle", packs: 9, per: 14, extra: 1, lands: 40 },
-    { label: "Prerelease kit", packs: 6, per: 14, extra: 1, lands: 0 },
-    { label: "Deck builder's toolkit", packs: 4, per: 14, extra: 125, lands: 100 },
-  ];
+  // The game's words: the standard contents the lot form's small buttons fill in
+  // (packs × cards per pack, other cards and free basic cards), and so on.
+  const words = addWords();
 
   let current = $state<Lot | null>(lot);
   let mode = $state<"card" | "lot" | "entering">(lot ? "entering" : "card");
@@ -83,14 +76,14 @@
   let bought = $state(today());
   let packs = $state<number | null>(null), per = $state<number | null>(null), extra = $state<number | null>(null), lands = $state<number | null>(null);
   let split = $state<"by_value" | "even">("by_value");
-  // Whether the basic lands take a share of the cost (usually they come free).
+  // Whether the basic cards (lands, Energy) take a share of the cost (usually they come free).
   let share = $state(false);
   let preset = $state("");
   let lotError = $state("");
   const n = (x: number | null) => Math.max(0, Math.round(x || 0));
-  const cardCount = $derived(n(packs) * (n(per) || 14) + n(extra) + (share ? n(lands) : 0));
-  function fill(p: (typeof PRESETS)[number]) {
-    packs = p.packs; per = p.per; extra = p.extra; lands = p.lands; share = false;
+  const cardCount = $derived(n(packs) * (n(per) || words.cardsPerPack) + n(extra) + (share ? n(lands) : 0));
+  function fill(p: (typeof words.presets)[number]) {
+    packs = p.packs; per = p.per; extra = p.extra; lands = p.basics; share = false;
     if (!name.trim()) name = p.label;
     preset = p.label;
     lotError = "";
@@ -100,7 +93,7 @@
     if (!name.trim()) { lotError = "Give it a name."; return; }
     if (cardCount < 1) { lotError = "Say what's in it: packs or other cards."; return; }
     const count = n(packs) || n(lands)
-      ? { kind: "bundle", packs: n(packs), cards_per_pack: n(per) || 14, extra_cards: n(extra), lands: n(lands), lands_share_cost: share && n(lands) > 0 }
+      ? { kind: "bundle", packs: n(packs), cards_per_pack: n(per) || words.cardsPerPack, extra_cards: n(extra), lands: n(lands), lands_share_cost: share && n(lands) > 0 }
       : { kind: "known", cards: n(extra) };
     try {
       current = await api<Lot>("POST", gameAPI("/lots"), { name: name.trim(), total_paid: parseFloat(total) || 0, acquired_date: bought, count, split });
@@ -143,23 +136,23 @@
     </header>
     <div class="body">
       {#if mode === "lot"}
-        <div class="presets">
+        {#if words.presets.length}<div class="presets">
           <span class="muted small">Fill in:</span>
-          {#each PRESETS as p}<button type="button" class:on={preset === p.label} onclick={() => fill(p)}>{p.label}</button>{/each}
-        </div>
+          {#each words.presets as p}<button type="button" class:on={preset === p.label} onclick={() => fill(p)}>{p.label}</button>{/each}
+        </div>{/if}
         <div class="form">
           <label for="lot-name">Name</label>
-          <input id="lot-name" type="text" placeholder="e.g. Bloomburrow bundle, or a 500-card lot from eBay" bind:value={name} />
+          <input id="lot-name" type="text" placeholder="e.g. a booster box, or a 500-card lot from eBay" bind:value={name} />
           <label for="lot-total">Total paid</label><input id="lot-total" type="number" min="0" step="0.01" placeholder="0.00" bind:value={total} />
           <label for="lot-date">Bought</label><input id="lot-date" type="date" bind:value={bought} />
           <span class="label">What's in it</span>
           <div class="contents">
             <input type="number" min="0" step="1" placeholder="0" aria-label="Packs" bind:value={packs} /><span>packs ×</span>
-            <input type="number" min="0" step="1" placeholder="14" aria-label="Cards per pack" bind:value={per} /><span>+</span>
+            <input type="number" min="0" step="1" placeholder={String(words.cardsPerPack)} aria-label="Cards per pack" bind:value={per} /><span>+</span>
             <input type="number" min="0" step="1" placeholder="0" aria-label="Other cards" bind:value={extra} /><span>other cards +</span>
-            <input type="number" min="0" step="1" placeholder="0" aria-label="Basic lands" bind:value={lands} /><span>basic lands</span>
-            {#if n(lands)}<label class="check share"><input type="checkbox" bind:checked={share} /> Lands share the cost</label>{/if}
-            <span class="muted small">= {plural(cardCount, "card", "cards")}{n(lands) ? (share ? ", basic lands included" : `, and ${n(lands)} basic lands that don't share the cost`) : ""}</span>
+            <input type="number" min="0" step="1" placeholder="0" aria-label={basicsTitle()} bind:value={lands} /><span>{words.basics}</span>
+            {#if n(lands)}<label class="check share"><input type="checkbox" bind:checked={share} /> {basicsTitle()} share the cost</label>{/if}
+            <span class="muted small">= {plural(cardCount, "card", "cards")}{n(lands) ? (share ? `, ${words.basics} included` : `, and ${n(lands)} ${words.basics} that don't share the cost`) : ""}</span>
           </div>
           <label for="lot-split">Split the cost</label>
           <select id="lot-split" bind:value={split}><option value="by_value">By each card's market value</option><option value="even">Evenly</option></select>
@@ -182,7 +175,7 @@
         {/if}
         <CardSearch bind:this={search} {query} {set} found={card ? { cards: [card], owned: [0] } : null} onadd={addOne} />
         <p class="add-links">
-          <button type="button" class="link" onclick={() => (pasting = !pasting)}>Paste a list…</button>
+          {#if words.listExample}<button type="button" class="link" onclick={() => (pasting = !pasting)}>Paste a list…</button>{/if}
           {#if mode === "card" && gameInfo().Scan}<button type="button" class="link" onclick={() => { close(); go("scan"); }}>Scan a card…</button>{/if}
         </p>
         {#if pasting}
@@ -194,7 +187,7 @@
                 <label class="check"><input type="radio" name="paste-kind" value={true} bind:group={owned} onchange={() => (preview = null)} />Cards already in my collection, moved into the lot (copies in another lot stay there)</label>
               </div>
             {/if}
-            <textarea rows="6" placeholder={"4 Lightning Bolt\n1 Sol Ring (C21) 263\n2 Shock [M19] *F*"} aria-label="Card list" bind:value={pasted}></textarea>
+            <textarea rows="6" placeholder={words.listExample} aria-label="Card list" bind:value={pasted}></textarea>
             <div class="buttons"><button type="button" onclick={previewPaste}>{owned && mode === "entering" ? "Find them in my collection" : "Preview"}</button></div>
             {#if ownedMatch && current}
               <OwnedListPreview match={ownedMatch} list={pasted} lot={current} cancel={() => (ownedMatch = null)}

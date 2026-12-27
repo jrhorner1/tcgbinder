@@ -125,8 +125,15 @@ struct LotForm: View {
   var body: some View {
     NavigationStack {
       Form {
+        if lot == nil && !model.words.presets.isEmpty {
+          Section {
+            Menu {
+              ForEach(model.words.presets, id: \.self) { p in Button(p.label) { fill(p) } }
+            } label: { Label("Fill in a product's contents", systemImage: "shippingbox") }
+          }
+        }
         Section {
-          TextField("Name (e.g. Deck builder's toolkit)", text: $name)
+          TextField("Name (e.g. a booster box)", text: $name)
           TextField("Total paid", text: $paid).keyboardType(.decimalPad)
           DatePicker("Bought", selection: $date, displayedComponents: .date)
         }
@@ -141,9 +148,9 @@ struct LotForm: View {
           case "bundle":
             Stepper("\(packs) packs", value: $packs, in: 0...1000)
             Stepper("\(perPack) cards a pack", value: $perPack, in: 1...100)
-            Stepper("\(extra) extra cards", value: $extra, in: 0...10_000)
-            Stepper("\(lands) basic lands", value: $lands, in: 0...10_000)
-            if lands > 0 { Toggle("Lands share the cost", isOn: $landsShare) }
+            Stepper(plural(extra, "extra card", "extra cards"), value: $extra, in: 0...10_000)
+            Stepper("\(lands) \(model.words.basics)", value: $lands, in: 0...10_000)
+            if lands > 0 { Toggle("\(model.words.basicsTitle) share the cost", isOn: $landsShare) }
           default: EmptyView()
           }
         } footer: {
@@ -172,9 +179,16 @@ struct LotForm: View {
     }
   }
 
-  /// The form starts from the lot being changed.
+  /// A product's usual contents: packs and extras, its free basic cards not sharing the cost.
+  private func fill(_ p: AddWords.Preset) {
+    kind = "bundle"
+    packs = p.packs; perPack = p.per; extra = p.extra; lands = p.basics; landsShare = false
+    if name.trimmingCharacters(in: .whitespaces).isEmpty { name = p.label }
+  }
+
+  /// The form starts from the lot being changed (a new one, from the game's pack size).
   private func fill() {
-    guard let lot else { return }
+    guard let lot else { perPack = model.words.cardsPerPack; return }
     name = lot.name
     paid = String(format: "%.2f", lot.total_paid)
     date = parseDate(lot.acquired_date) ?? Date()

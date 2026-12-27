@@ -16,3 +16,9 @@ serde_json.workspace = true
 tempfile.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tiny_http = { version = "0.12", optional = true }
+url = { version = "2", optional = true }
+
+[features]
+# The fake HTTP servers in `testing`, for the games' tests.
+testing = ["dep:tiny_http", "dep:url"]

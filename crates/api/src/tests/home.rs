@@ -36,6 +36,20 @@ fn home_and_cards() {
     let o = get(&f.api, "/api/games/mtg/home?range=30D");
     assert_eq!((o["cards"].as_i64(), o["marketValue"].as_f64(), o["pricePaid"].as_f64()), (Some(3), Some(0.40), Some(0.50)));
     assert_eq!(o["chart"]["range"], "30D");
+
+    // A timeframe of your own: Shock's copies were bought 2018-08-08.
+    let year = get(&f.api, "/api/games/mtg/home?from=2018-01-01&to=2019-01-01");
+    assert_eq!(
+        (year["chart"]["range"].as_str(), year["chart"]["from"].as_str(), year["chart"]["to"].as_str()),
+        (Some("Custom"), Some("2018-01-01"), Some("2019-01-01"))
+    );
+    let paid = year["chart"]["pricePaid"].as_array().unwrap();
+    assert_eq!((paid[0]["date"].as_str(), paid.last().unwrap()["value"].as_f64()), (Some("2018-08-08"), Some(0.5)));
+    assert!(paid.iter().all(|p| p["date"].as_str().unwrap() <= "2019-01-01"), "nothing after the end");
+    let before = get(&f.api, "/api/games/mtg/home?from=2018-01-01&to=2018-05-01");
+    assert!(before["chart"]["pricePaid"].as_array().unwrap().is_empty(), "nothing bought yet");
+    assert_eq!(call(&f.api, "GET", "/api/games/mtg/home?from=soon", None).0, 400);
+    assert_eq!(call(&f.api, "GET", "/api/games/mtg/home?from=2019-01-01&to=2018-01-01", None).0, 400);
     assert_eq!(o["topCards"].as_array().unwrap().len(), 1);
     assert_eq!(o["bySet"][0]["Code"], "M19"); // newest set first
     assert_eq!(o["canLoadHistory"], true);
@@ -113,6 +127,9 @@ fn set_page_and_missing() {
     assert_eq!((set["code"].as_str(), set["cards"].as_i64()), (Some("M19"), Some(2)));
     assert_eq!(set["top"][0]["each"], 0.2);
     assert_eq!(set["completion"], -1.0); // the set size isn't loaded
+    assert_eq!(set["chart"]["range"], "90D", "a set has its own value chart");
+    let then = get(&f.api, "/api/games/mtg/set?code=m19&range=All");
+    assert_eq!(then["chart"]["pricePaid"].as_array().unwrap().last().unwrap()["value"], 0.5, "Shock's two copies at $0.25");
     assert_eq!(call(&f.api, "GET", "/api/games/mtg/set?code=ZZZ", None).0, 404);
     let m = get(&f.api, "/api/games/mtg/missing?set=M19");
     // The fake set has 1, 60 and 156; Shock (156) is owned.

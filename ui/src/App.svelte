@@ -154,6 +154,11 @@
     <div class="content">
       <header class="topbar">
         <a class="brand phone-only" href="#/home"><img src="./icon.png" alt="" /><span>{app.info!.name}</span></a>
+        {#if app.info!.games.length > 1}
+          <select class="phone-only game" aria-label="Game" value={app.game} onchange={(e) => switchGame(e.currentTarget.value)}>
+            {#each app.info!.games as g}<option value={g.ID}>{g.Name.split(":")[0]}</option>{/each}
+          </select>
+        {/if}
         <GlobalSearch />
       </header>
       <main>
@@ -219,6 +224,7 @@
     .phone-only { display: flex; }
     .topbar { padding: max(8px, env(safe-area-inset-top)) 14px 8px; }
     .topbar .brand span { display: none; }
+    .topbar .game { flex: none; max-width: 8.5em; }
     main { padding: 14px 14px 20px; }
     #status { padding: 6px 14px; }
     .tabbar {

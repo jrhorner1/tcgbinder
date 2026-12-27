@@ -1,7 +1,8 @@
 # User guide
 
-TCG Binder keeps your trading card collection on your own device, looks cards up on
-Scryfall, and tracks what you paid, what it's worth, and how complete your sets are.
+TCG Binder keeps your trading card collection on your own device, looks cards up
+(Magic on Scryfall, Pokémon on TCGdex), and tracks what you paid, what it's worth, and
+how complete your sets are.
 The same app runs on the desktop (macOS, Windows, Linux) and in a web browser
 (`tcgbinder --web`), with the same pages everywhere. iPhone and iPad have their own app
 over the same collection (see On iPhone and iPad).
@@ -11,6 +12,19 @@ collection (**Magic**), **Browse**, **Statistics**, **Lists**, **Tools** and **S
 **Add…** and **Scan a card** below them. In a narrow browser window the tab bar at the
 bottom has **Home**, **Cards**, **Add**, **Lists**, **Tools** and **Settings**. The search box at the top of
 every page searches your cards and the catalog (see Search).
+
+**Games.** TCG Binder keeps a collection for each game: **Magic: The Gathering** and
+**Pokémon**. Choose one with the menu under the app's name (at the top in a narrow
+window; on iPhone, the stack button at the top right of Home). Each has its own cards,
+lots, lists and price history; every page shows the game chosen.
+
+**Pokémon** works like Magic, with its own finishes (**Normal**, **Holo**, **Reverse
+Holo** and **1st Edition**), and **Type** and **Category** filters and statistics.
+Prices are TCGplayer's, which TCGdex carries; TCGdex has them only card by card, so the
+daily price refresh takes a few minutes for a large collection, and a card added from
+a search is priced as it's added. Pokémon TCG Pocket's digital cards are left out.
+For now Pokémon has no price history to load, no card scanning and no import from
+other apps; its value chart starts the day you add cards.
 
 ## Home
 
@@ -571,9 +585,23 @@ The iPhone app has the same features, laid out for a phone:
   with **All**, **Owned** or **Missing**.
 - **Cards and Browse** show cards as a **List**, **Thumbnails** or a **Carousel** (the
   menu at the top right; each remembers its choice). In the carousel, swipe sideways
-  (a quick flick spins through many cards), tap the middle card to turn it over, and
-  swipe up for its page; swipe the page down to come back. Browse's carousel starts at
+  (a quick flick spins through many cards), tap the middle card to turn it over, pinch or
+  double-tap it to look closer full screen, and swipe up for its details: the cards either side fade away, the card moves up and its
+  details and copies appear below; swipe the card down to come back. Browse's carousel starts at
   a set's first card, and after that at the card you were on.
+- **Filters** on Cards: set, rarity, finish, condition and purchase; the card's type,
+  the game's own filters (Magic's color, color identity and mana value; Pokémon's type
+  and category) and language; tags; and price.
+- **Charts and statistics:** Home's and each set's value chart has 30D, 90D, 1Y, All
+  and **Custom** (choose the first and last day); touch and drag along it for a day's
+  value and price paid. A card under Most valuable or Most copies opens its page; in
+  Statistics a price band opens its cards, and touching a month's bar offers that
+  month's cards.
+- **Settings** (in More): Appearance (System, Light or Dark), pictures in lists, the
+  value chart's starting range, how set completion counts, how often prices update
+  (with **Refresh prices now**), and the condition and date new cards start with. These
+  are the same settings as on the desktop, kept with the collection. About, at the end,
+  says where card data comes from and that the app is unofficial.
 - **A card's page** shows any card, owned or not: tap its picture to turn it over, pinch or double-tap it to look closer full screen
   (drag to move around; swipe down or ✕ to close), add
   copies, watch its price or put it on a list. Tapping a card on a list opens its page.

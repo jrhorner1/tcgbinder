@@ -22,6 +22,7 @@ mod folders;
 mod home;
 mod lists;
 mod lots;
+mod pokemon;
 mod requests;
 mod sales;
 mod sealed;

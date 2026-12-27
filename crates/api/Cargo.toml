@@ -25,4 +25,5 @@ rust-embed = { version = "8", features = ["debug-embed"] }
 
 [dev-dependencies]
 tcgbinder-mtg = { workspace = true, features = ["testing"] }
+tcgbinder-pokemon = { workspace = true, features = ["testing"] }
 tempfile.workspace = true

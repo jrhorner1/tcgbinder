@@ -52,6 +52,7 @@ crates/core/        game-neutral cards and copies, the collection file, the reco
                     (lots, lists, watchlist, sealed, sales), price history, stats, filters,
                     settings, the Game trait, and the service for one game
 crates/mtg/         Magic: Scryfall client, CSV importer, MTGJSON price history, scan matching
+crates/pokemon/     Pokémon: TCGdex client (cards and prices), the card back
 crates/vision/      Apple Vision text reading (macOS and iOS; Objective-C built with cc)
 crates/app/         starting the app (games, folders, settings, the API), for every front end
 crates/ffi/         the C interface the iPhone app calls the Rust core through
@@ -68,7 +69,7 @@ UI work only through `core::game::Game` and never name a game. See
    optionally, `PriceHistorySource` and `Scanner`.
 2. Keep game-specific card fields in `Card::attrs` (`set_attr`, `attr_str`); they are
    saved alongside the common fields.
-3. Register it in `games()` in `src-tauri/src/lib.rs`.
+3. Register it in `games()` in `crates/app/src/lib.rs`.
 
 The game gets its own folder (`<data>/<id>/`) with its own `collection.json` and
 `price-history.json`.

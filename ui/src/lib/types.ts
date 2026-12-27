@@ -1,7 +1,13 @@
 // What the app's JSON API sends (docs/web-api.md), as the UI uses it. Fields the UI
 // doesn't read are left out; add them here when a page needs one.
 
-export interface GameInfo { ID: string; Name: string; Scan: boolean }
+export interface GameInfo {
+  ID: string;
+  Name: string;
+  Scan: boolean;
+  /** The back of the game's cards: a web address, the API's copy, or "" for none. */
+  CardBack: string;
+}
 
 export interface Info {
   name: string;
@@ -31,7 +37,23 @@ export interface Settings {
 
 export interface GameFilter { Name: string; Options: string[] }
 
+/** A sealed product's usual contents, for the lot form's buttons. */
+export interface LotPreset { label: string; packs: number; per: number; extra: number; basics: number }
+
+/** The game's words where cards are added. */
+export interface AddWords {
+  /** An example for the search box. */
+  searchExample: string;
+  /** Its free basic cards: "basic lands", "basic Energy". */
+  basics: string;
+  cardsPerPack: number;
+  presets: LotPreset[];
+  /** A pasted list's example; "" when the game can't read one. */
+  listExample: string;
+}
+
 export interface Filters {
+  addWords: AddWords;
   sets: { Code: string; Label: string }[];
   rarities: string[];
   finishes: string[];

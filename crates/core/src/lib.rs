@@ -23,6 +23,8 @@ pub mod sealed;
 pub mod serde_skip;
 pub mod service;
 pub mod settings;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod version;
 pub mod watchlist;
 

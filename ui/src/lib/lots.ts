@@ -1,7 +1,7 @@
 // Lots (packs, bundles, boxes, eBay lots): how far one has been entered, how it was
 // counted, and finishing one.
 
-import { api, failed, gameAPI, loadFilters, loadLots, status } from "./app.svelte";
+import { addWords, api, failed, gameAPI, loadFilters, loadLots, status } from "./app.svelte";
 import { askDialog } from "./dialogs.svelte";
 import { plural, usd } from "./format";
 import type { Lot } from "./types";
@@ -13,7 +13,7 @@ export const lotProgress = (l: Lot) => (l.expected !== null ? `${l.entered} of $
 export function lotCountText(l: Lot) {
   const c = l.count;
   if (c.kind === "known") return `${plural(c.cards, "card", "cards")}, counted`;
-  if (c.kind === "bundle") return `a bundle: ${c.packs} packs × ${c.cards_per_pack}${c.extra_cards ? ` + ${c.extra_cards} other cards` : ""}${c.lands ? ` + ${c.lands} basic lands${c.lands_share_cost ? "" : " (free)"}` : ""}`;
+  if (c.kind === "bundle") return `a bundle: ${c.packs} packs × ${c.cards_per_pack}${c.extra_cards ? ` + ${c.extra_cards} other cards` : ""}${c.lands ? ` + ${c.lands} ${addWords().basics}${c.lands_share_cost ? "" : " (free)"}` : ""}`;
   return "counted as they're added";
 }
 

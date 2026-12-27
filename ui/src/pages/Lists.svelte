@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import { api, app, failed, gameAPI, reload, status, whileRunning } from "../lib/app.svelte";
+  import { addWords, api, app, failed, gameAPI, reload, status, whileRunning } from "../lib/app.svelte";
   import { askName, confirmDialog, openDialog } from "../lib/dialogs.svelte";
   import { plural, usd } from "../lib/format";
   import { go } from "../lib/router.svelte";
@@ -97,7 +97,7 @@
   }
   async function paste(l: ListSummary) {
     const text = await openDialog<string>(AskText, {
-      title: "Paste a card list", rows: 10, action: "Add to list", placeholder: "4 Lightning Bolt (M11) 149\n2 Opt\n1 Shock *F*",
+      title: "Paste a card list", rows: 10, action: "Add to list", placeholder: addWords().listExample,
       message: "One card per line, as Moxfield, Archidekt or MTG Arena export them. A line with a set (and number) wants that printing; a line with just a name counts any printing as owned.",
     });
     if (!text?.trim()) return;
@@ -111,7 +111,7 @@
 
 {#if all}
   <div class="section-head"><h1>Lists</h1><button type="button" class="primary" onclick={create}>New list</button></div>
-  <p class="muted">Decks and want lists. Each shows how many of its cards you own and what the rest would cost. Add cards from a card's page, from a set's missing cards, or paste a decklist.</p>
+  <p class="muted">Decks and want lists. Each shows how many of its cards you own and what the rest would cost. Add cards from a card's page or from a set's missing cards{addWords().listExample ? ", or paste a decklist" : ""}.</p>
   {#await all then lists}
     {#if lists.length}
       <div class="card-box"><div class="rows">
@@ -137,7 +137,7 @@
       <div class="buttons">
         <button type="button" onclick={() => rename(l)}>Rename</button>
         <button type="button" onclick={() => notes(l)}>Notes</button>
-        <button type="button" onclick={() => paste(l)}>Paste a list…</button>
+        {#if addWords().listExample}<button type="button" onclick={() => paste(l)}>Paste a list…</button>{/if}
         <a class="button" href={gameAPI(`/lists/export?id=${encodeURIComponent(l.id)}`)}>Export</a>
         <button type="button" class="danger" onclick={() => remove(l)}>Delete</button>
       </div>
@@ -169,7 +169,7 @@
           onopen={(e) => go("collection", { key: e.card.id })} onadd={(e) => openAdd({ query: e.card.name, set: e.any_printing ? "" : e.card.set })} />
       </div>
     {:else}
-      <p class="muted">No cards yet. Add some from a card's page (Add to list…), from a set's missing cards, or with Paste a list…</p>
+      <p class="muted">No cards yet. Add some from a card's page (Add to list…) or from a set's missing cards{addWords().listExample ? ", or with Paste a list…" : ""}.</p>
     {/if}
   {:else if !error}
     <p class="muted">Loading…</p>

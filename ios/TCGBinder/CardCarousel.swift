@@ -1,7 +1,9 @@
 // The carousel (Cards and Browse): the cards one at a time, full size in the middle, with the ones
 // either side turned away and smaller. Swipe sideways to move; it settles on a card.
-// A quick flick spins past many cards. Tap the middle card to turn it over; swipe up for its page (details and copies),
-// and swipe that down to come back.
+// A quick flick spins past many cards. Tap the middle card to turn it over, and pinch or double-tap it to look
+// closer, full screen. Swipe up for its details and copies:
+// the cards either side fade away, the middle card moves up and its details fade in below. Swipe the card down to
+// come back.
 
 import SwiftUI
 
@@ -16,13 +18,24 @@ struct CardCarousel: View {
   @State private var touched = false
   /// The card turned over to its back, if any.
   @State private var flipped: String?
-  /// The card whose page is open over the carousel.
+  /// The card whose details are open below it (the carousel set aside).
   @State private var details: CarouselCard?
+  /// Where the cards sit in the view, to move the middle one up to the top.
+  @State private var cardsTop: CGFloat = 0
+  /// The middle card open full screen to look closer, and whether it opened zoomed in
+  /// (a double tap).
+  @State private var viewing: CarouselCard?
+  @State private var viewZoomed = false
 
   var body: some View {
     GeometryReader { geo in
       // As big as fits: two-thirds of the width, or the height left after the caption.
       let width = min(geo.size.width * 0.66, (geo.size.height - 130) * 488 / 680)
+      let height = width * 680 / 488
+      // With details open: the card at a third of the height, at the top.
+      let shrink = min(1, geo.size.height * 0.36 / height)
+      let open = details != nil
+      ZStack(alignment: .top) {
       VStack(spacing: 16) {
         Spacer(minLength: 0)
         ScrollView(.horizontal) {
@@ -33,6 +46,7 @@ struct CardCarousel: View {
                 .clipShape(RoundedRectangle(cornerRadius: width * 0.045))
                 .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
                 .contentShape(Rectangle())
+                .onTapGesture(count: 2) { if current == card.key { look(at: card, zoomed: true) } }
                 .onTapGesture {
                   if current == card.key {
                     withAnimation(.spring(duration: 0.5)) { flipped = flipped == card.key ? nil : card.key }
@@ -48,11 +62,17 @@ struct CardCarousel: View {
                     .offset(x: -phase.value * width * 0.1)
                     .opacity(1 - abs(phase.value) * 0.3)
                 }
+                .gesture(MagnifyGesture().onChanged { g in
+                  if g.magnification > 1.08, viewing == nil, current == card.key { look(at: card, zoomed: false) }
+                })
+                // With details open, only the middle card stays.
+                .opacity(open && card.key != current ? 0 : 1)
                 .id(card.key)
             }
           }
           .scrollTargetLayout()
         }
+        .scrollDisabled(open)
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.viewAligned(limitBehavior: .never)) // a quick flick spins past many cards
         // Sideways only: no give up and down while swiping.
@@ -64,33 +84,66 @@ struct CardCarousel: View {
         .frame(height: width * 680 / 488)
         .sensoryFeedback(.selection, trigger: current)
         .onScrollPhaseChange { _, phase in if phase == .interacting { touched = true } }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("carousel")).minY } action: { cardsTop = $0 }
+        // With details open: smaller, and up at the top.
+        .scaleEffect(open ? shrink : 1, anchor: .top)
+        .offset(y: open ? 8 - cardsTop : 0)
 
-        caption
+        caption.opacity(open ? 0 : 1)
         Spacer(minLength: 0)
       }
       .frame(width: geo.size.width, height: geo.size.height)
       .contentShape(Rectangle())
-      // A swipe up (mostly up, not sideways) opens the middle card's page.
+      // A swipe up (mostly up, not sideways) opens the middle card's details; with them
+      // open, a swipe down closes them.
       .simultaneousGesture(
         DragGesture(minimumDistance: 24).onEnded { drag in
           let t = drag.translation
-          if t.height < -60, abs(t.height) > abs(t.width) * 1.5, let card = cards.first(where: { $0.key == current }) { details = card }
+          guard abs(t.height) > abs(t.width) * 1.5 else { return }
+          if t.height < -60, !open, let card = cards.first(where: { $0.key == current }) { show(card) }
+          if t.height > 60, open { show(nil) }
         }
       )
+
+      if let details {
+        VStack(spacing: 0) {
+          Button { show(nil) } label: { Image(systemName: "chevron.compact.down").font(.title2).foregroundStyle(.secondary).frame(maxWidth: .infinity) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back to the cards")
+          CardView(key: details.key, showsPicture: false)
+        }
+        .padding(.top, 8 + height * shrink + 4)
+        .transition(.opacity.combined(with: .offset(y: 40)))
+      }
+      }
+      .coordinateSpace(name: "carousel")
     }
     .onAppear { place() }
     // Cards still loading (Browse loads a set a page at a time and sorts as it goes):
     // until you swipe, stay on the first card, or the one you were on last time.
     .onChange(of: cards.map(\.key)) { place() }
+    // Presented from the carousel, not from a card: a card turned in 3D can't present
+    // one (see CardView).
+    .fullScreenCover(item: $viewing) { card in
+      CardViewer(uri: card.image_uri, flipped: Binding(get: { flipped == card.key }, set: { flipped = $0 ? card.key : nil }), startZoomed: viewZoomed)
+    }
+    .transaction(value: viewing) { $0.disablesAnimations = true }
     .onChange(of: current) { _, key in
       // Moving on turns the last card face up again.
       if flipped != nil { withAnimation { flipped = nil } }
       if touched, let key, let remember { CarouselMemory.set(key, for: remember) }
     }
-    .sheet(item: $details) { card in
-      NavigationStack { CardView(key: card.key) }
-        .presentationDragIndicator(.visible)
-    }
+  }
+
+  /// Opens the middle card full screen to look closer, the side up that's showing.
+  private func look(at card: CarouselCard, zoomed: Bool) {
+    viewZoomed = zoomed
+    viewing = card
+  }
+
+  /// Opens a card's details below it, or (nil) closes them.
+  private func show(_ card: CarouselCard?) {
+    withAnimation(.spring(duration: 0.45, bounce: 0.15)) { details = card }
   }
 
   /// Puts the remembered card (or the first) in the middle, unless you've swiped since
@@ -111,7 +164,7 @@ struct CardCarousel: View {
         Text("\(card.set_name) · \(card.set.uppercased()) \(card.collector_number)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
         Text(card.detail).font(.callout.monospacedDigit())
         Text("\(i + 1) of \(cards.count)").font(.caption2).foregroundStyle(.tertiary)
-        Button { details = card } label: { Image(systemName: "chevron.compact.up").font(.title2).foregroundStyle(.secondary) }
+        Button { show(card) } label: { Image(systemName: "chevron.compact.up").font(.title2).foregroundStyle(.secondary) }
           .buttonStyle(.plain)
           .accessibilityLabel("Details and copies")
           .padding(.top, 2)

@@ -18,7 +18,7 @@ struct TransferView: View {
     List {
       Section {
         Button("Choose a file…") { picking = true }
-        Button("Paste a list of cards…") { pasting = true }
+        if !model.words.listExample.isEmpty { Button("Paste a list of cards…") { pasting = true } }
       } header: { Text("Import") } footer: {
         Text("A CSV from another collection app (Manabox, Moxfield, Deckbox, EchoMTG…), a card list, or a TCG Binder collection file. You'll see what was found before anything is added.")
       }

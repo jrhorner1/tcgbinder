@@ -130,7 +130,7 @@ struct ListView: View {
     .toolbar {
       Menu {
         Button("Add cards…") { adding = true }
-        Button("Paste a list…") { pasting = true }
+        if !model.words.listExample.isEmpty { Button("Paste a list…") { pasting = true } }
         Picker("Order", selection: $sort) {
           Text("The list's order").tag(""); Text("Name").tag("name"); Text("Set").tag("set"); Text("Price").tag("price"); Text("Value").tag("value")
         }

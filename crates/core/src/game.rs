@@ -106,6 +106,15 @@ pub trait Game: Send + Sync {
     }
     /// A link to the card on the catalog's website: (label, URL).
     fn card_link(&self, c: &Card) -> Option<(String, String)>;
+    /// How the game's words read where cards are added: an example search, its sealed
+    /// products' contents, its basic cards and a pasted list's example.
+    fn add_words(&self) -> AddWords {
+        AddWords::default()
+    }
+    /// The back of the game's cards, shown when a card is turned over. None by default.
+    fn card_back(&self) -> CardBack {
+        CardBack::None
+    }
 
     /// The game's price history source, if it has one (Tools → Load price history).
     fn price_history(&self) -> Option<&dyn PriceHistorySource> {
@@ -115,6 +124,51 @@ pub trait Game: Send + Sync {
     fn scanner(&self) -> Option<&dyn Scanner> {
         None
     }
+}
+
+/// The game's words where cards are added (`GET /filters`'s `addWords`).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddWords {
+    /// An example for the search box, e.g. "Shock, or Shock M19 for one set".
+    pub search_example: &'static str,
+    /// What the game calls the free basic cards in a bundle, e.g. "basic lands".
+    pub basics: &'static str,
+    /// Cards in a booster pack, the lot form's usual.
+    pub cards_per_pack: u32,
+    /// The lot form's buttons filling in a sealed product's contents.
+    pub presets: &'static [LotPreset],
+    /// An example of a pasted card list; "" when the game can't read one
+    /// ([`Game::parse_list`] finds nothing), so pasting isn't offered.
+    pub list_example: &'static str,
+}
+
+impl Default for AddWords {
+    fn default() -> Self {
+        AddWords { search_example: "", basics: "basic cards", cards_per_pack: 10, presets: &[], list_example: "" }
+    }
+}
+
+/// A sealed product's usual contents: packs × cards per pack, other cards (a promo)
+/// and free basic cards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct LotPreset {
+    pub label: &'static str,
+    pub packs: u32,
+    pub per: u32,
+    pub extra: u32,
+    pub basics: u32,
+}
+
+/// The back of a game's cards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardBack {
+    /// The game has no picture of it.
+    None,
+    /// A picture on the web.
+    Url(&'static str),
+    /// A picture built into the app (the API serves it), and its media type.
+    Image { bytes: &'static [u8], media_type: &'static str },
 }
 
 /// Daily prices by printing: catalog ID → finish → date → USD.
