@@ -23,7 +23,7 @@
 </script>
 
 <h1>Import</h1>
-<p>Import a CSV export from another collection app (EchoMTG, ManaBox, Moxfield, Deckbox, TCGplayer, Dragon Shield, Archidekt and others), or a collection .json file exported from this app. Cards you already own add to their quantities.</p>
+<p>Import a CSV export from another collection app (EchoMTG, ManaBox, Moxfield, Deckbox, TCGplayer, Dragon Shield, Archidekt and others; for Pokémon, Collectr, TCGplayer and others), or a collection .json file exported from this app. Cards you already own add to their quantities.</p>
 <p class="muted">You'll see what the file holds before anything is saved.</p>
 <div class="card-box">
   <div class="search">

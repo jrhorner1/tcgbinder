@@ -52,7 +52,7 @@ crates/core/        game-neutral cards and copies, the collection file, the reco
                     (lots, lists, watchlist, sealed, sales), price history, stats, filters,
                     settings, the Game trait, and the service for one game
 crates/mtg/         Magic: Scryfall client, CSV importer, MTGJSON price history, scan matching
-crates/pokemon/     Pokémon: TCGdex client (cards and prices), the card back
+crates/pokemon/     Pokémon: TCGdex client (cards and prices), CSV importer, the card back
 crates/vision/      Apple Vision text reading (macOS and iOS; Objective-C built with cc)
 crates/app/         starting the app (games, folders, settings, the API), for every front end
 crates/ffi/         the C interface the iPhone app calls the Rust core through
@@ -114,6 +114,7 @@ Tests that use live services are skipped unless enabled:
 
 ```bash
 MTG_IMPORT_FILE=$PWD/export.csv cargo test -p tcgbinder-mtg live_import -- --nocapture
+POKEMON_IMPORT_FILE=$PWD/export.csv cargo test -p tcgbinder-pokemon live_import -- --nocapture
 MTG_SCAN_DIR=<folder of card photos> cargo test -p tcgbinder-vision live -- --nocapture
 ```
 

@@ -141,6 +141,7 @@ type) that holds it.
 | `crates/core/src/lots.rs`, `lists.rs`, `watchlist.rs`, `sealed.rs`, `sales.rs` | Each kind of record and its own rules (a lot's price split, a watch's alert) | You change one feature |
 | `crates/core/src/service.rs` | `GameService`: opening a game's files, refreshing prices, the daily sync, lots, selling | You change what happens across files |
 | `crates/core/src/import.rs` | Importing a file, with a preview | You change import |
+| `crates/core/src/csv_import.rs` | Reading any app's CSV: rows, prices, dates, tags, names | Every game's import needs it |
 | `crates/core/src/settings.rs` | The settings, their choices and their file | You add a setting |
 | `crates/core/src/jsonfile.rs` | Saving JSON files safely when another device changes them too | Rarely |
 | `crates/core/src/datadir.rs`, `datafolder.rs` | The two folders, moving the data folder, conflict copies | You add a file to the data folder |
@@ -152,6 +153,7 @@ type) that holds it.
 | `crates/mtg/src/scan.rs`, `crates/vision/` | Reading a card from a photo | You change scanning |
 | `crates/mtg/src/testing.rs` | Fake Scryfall and MTGJSON servers for tests | A test needs another fake answer |
 | `crates/pokemon/src/lib.rs`, `tcgdex.rs` | Pokémon: `Pokemon` implements `Game`; the TCGdex client | You change something Pokémon-specific |
+| `crates/pokemon/src/importer/` | Reading other apps' Pokémon CSV files (`formats.rs`) and matching rows to TCGdex's cards (`resolve.rs`) | You support another app's Pokémon export |
 | `crates/pokemon/src/testing.rs` | A fake TCGdex for tests | A test needs another fake answer |
 | `src-tauri/src/main.rs` | Command-line flags | You add a flag |
 | `src-tauri/src/lib.rs` | The desktop app: folders, logging, the window, the `tcgb://` scheme | You change how the app starts |
@@ -352,6 +354,11 @@ Follow Dragon Shield.
 3. Docs: the list of apps in `docs/user-guide.md` (Import), the README, the importer's
    module comment (`crates/mtg/src/importer/mod.rs`) and the Import page's text
    (`ui/src/pages/Import.svelte`).
+
+For Pokémon, `crates/pokemon/src/importer/formats.rs` has one table of column names for
+every app: add a new app's names there, and its header to `detect_format`. How apps
+write set names is in `resolve.rs` (`sets_named`). Reading the CSV itself, and its
+prices, dates and tags, is shared by the games: `crates/core/src/csv_import.rs`.
 
 ## 6. Rules that aren't obvious
 

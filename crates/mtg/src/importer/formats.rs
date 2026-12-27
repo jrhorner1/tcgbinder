@@ -4,10 +4,9 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::{Result, bail};
-use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime};
 
 use tcgbinder_core::Condition;
-use tcgbinder_core::collection::{MAX_TAGS, clean_user_tag, normalize_tags, same_tag, split_tags};
+use tcgbinder_core::csv_import::{CsvFile, Misses, parse_date, parse_int_loose, read_csv, read_tags, skipped_tags_warning, try_price};
 
 use super::{parse_finish, parse_language};
 
@@ -106,11 +105,6 @@ const HEADER_ALIASES: &[(Field, &[&str])] = &[
     (Field::Tags, &["tags", "tag", "labels", "label"]),
 ];
 
-fn normalize_header(h: &str) -> String {
-    let h = h.trim_start_matches('\u{feff}').trim().to_lowercase().replace(['_', '-'], " ");
-    h.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 /// An app's export format: how to recognise it, and how its columns differ from
 /// [`HEADER_ALIASES`].
 struct Profile {
@@ -169,72 +163,10 @@ pub struct ParsedCsv {
     pub header: String,
 }
 
-/// Counts a column's non-empty values and the ones that couldn't be read.
-#[derive(Default)]
-struct Misses {
-    values: usize,
-    failed: usize,
-}
-
-impl Misses {
-    fn note(&mut self, raw: &str, ok: bool) {
-        if !raw.is_empty() {
-            self.values += 1;
-            self.failed += usize::from(!ok);
-        }
-    }
-
-    /// A warning when more than half the non-empty values failed.
-    fn warning(&self, what: &str, column: &str) -> Option<String> {
-        (self.failed * 2 > self.values).then(|| {
-            format!("The {what} column \"{column}\" couldn't be read in {} of {} rows; those were left blank.", self.failed, self.values)
-        })
-    }
-}
-
 /// Reads a collection export from any supported app: its rows, the app it came from,
 /// and warnings about columns that couldn't be used.
 pub fn parse_csv(data: &[u8]) -> Result<ParsedCsv> {
-    let data = data.strip_prefix("\u{feff}".as_bytes()).unwrap_or(data);
-    let mut r = csv::ReaderBuilder::new().has_headers(false).flexible(true).from_reader(data);
-    // A malformed row is skipped rather than abandoning the import.
-    let records: Vec<csv::StringRecord> = r.records().filter_map(|rec| rec.ok()).collect();
-    // Each record's text in the file: from its start to the next record's.
-    // With Windows line endings csv puts a record's start on the previous line's \n,
-    // so step past line breaks to where its text begins.
-    let starts: Vec<usize> = records
-        .iter()
-        .map(|rec| {
-            let at = rec.position().map_or(0, |p| p.byte() as usize).min(data.len());
-            at + data[at..].iter().take_while(|&&b| b == b'\r' || b == b'\n').count()
-        })
-        .collect();
-    let text_of = |i: usize| {
-        let end = starts.get(i + 1).copied().unwrap_or(data.len()).min(data.len());
-        String::from_utf8_lossy(&data[starts[i].min(end)..end]).trim_end_matches(['\r', '\n']).to_string()
-    };
-    // Each record's line number, counted from its start. (csv's own count is one short
-    // after the first record in a file with Windows line endings.)
-    let lines: Vec<u64> = starts
-        .iter()
-        .scan((0usize, 1u64), |(at, line), &start| {
-            let start = start.clamp(*at, data.len());
-            *line += data[*at..start].iter().filter(|&&b| b == b'\n').count() as u64;
-            *at = start;
-            Some(*line)
-        })
-        .collect();
-    let mut first = 0;
-    // Dragon Shield (and Excel) exports may start with a "sep=," hint line.
-    if records.first().and_then(|h| h.get(0)).is_some_and(|h| h.trim().to_lowercase().starts_with("sep=")) {
-        first = 1;
-    }
-    if records.len() <= first {
-        bail!("could not read the header row: the file is empty");
-    }
-    let header_text = text_of(first);
-    let headers = records[first].clone();
-    let normalized: Vec<String> = headers.iter().map(normalize_header).collect();
+    let CsvFile { headers, normalized, header: header_text, records } = read_csv(data)?;
     let profile = detect_profile(&normalized.iter().cloned().collect());
 
     let mut cols: HashMap<Field, usize> = HashMap::new();
@@ -247,20 +179,20 @@ pub fn parse_csv(data: &[u8]) -> Result<ParsedCsv> {
     if !has(Field::Name) && !has(Field::ScryfallId) && !has(Field::MultiverseId) && !has(Field::TcgplayerId) {
         bail!("unrecognized file: no card name or card ID column found in the header");
     }
-    let column_name = |f: Field| cols.get(&f).and_then(|i| headers.get(*i)).unwrap_or("").trim().to_string();
+    let column_name = |f: Field| cols.get(&f).map_or("", |i| headers[*i].trim()).to_string();
     let split = has(Field::QuantityFoil);
 
     let (mut price_misses, mut date_misses) = (Misses::default(), Misses::default());
     let mut tags_skipped = 0;
     let mut rows = Vec::new();
-    for (i, rec) in records.iter().enumerate().skip(first + 1) {
-        let get = |f: Field| cols.get(&f).and_then(|i| rec.get(*i)).map_or("", str::trim);
+    for rec in &records {
+        let get = |f: Field| cols.get(&f).map_or("", |i| rec.get(*i));
         let price = try_price(get(Field::Price));
         price_misses.note(get(Field::Price), price.is_some());
         let date = parse_date(get(Field::Date));
         date_misses.note(get(Field::Date), !date.is_empty());
         let mut row = Row {
-            line: lines[i],
+            line: rec.line,
             name: get(Field::Name).to_string(),
             set_code: get(Field::SetCode).to_lowercase(),
             set_name: get(Field::SetName).to_string(),
@@ -276,7 +208,7 @@ pub fn parse_csv(data: &[u8]) -> Result<ParsedCsv> {
             price_paid: price.unwrap_or(0.0),
             acquired_date: date,
             tags: read_tags(get(Field::Tags), &mut tags_skipped),
-            text: text_of(i),
+            text: rec.text.clone(),
         };
         let amb = get(Field::SetAmbiguous);
         if !amb.is_empty() {
@@ -320,82 +252,17 @@ pub fn parse_csv(data: &[u8]) -> Result<ParsedCsv> {
     }
     warnings.extend(price_misses.warning("price", &column_name(Field::Price)));
     warnings.extend(date_misses.warning("date", &column_name(Field::Date)));
-    if tags_skipped > 0 {
-        warnings
-            .push(format!("{tags_skipped} {} skipped: too long or not valid.", if tags_skipped == 1 { "tag was" } else { "tags were" }));
-    }
+    warnings.extend(skipped_tags_warning(tags_skipped));
     Ok(ParsedCsv { rows, format: profile.name.to_string(), warnings, header: header_text })
-}
-
-/// The tags in a cell ("binder A; elves deck"): each cleaned, duplicates (ignoring
-/// case) dropped, at most MAX_TAGS. A tag that can't be used (including one starting
-/// with a system prefix, such as `lot:`) is dropped and counted in
-/// `skipped`, so a bad tag never fails the import.
-fn read_tags(cell: &str, skipped: &mut usize) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for raw in split_tags(cell) {
-        match clean_user_tag(&raw).ok() {
-            Some(t) if out.iter().any(|o| same_tag(o, &t)) => {}
-            Some(t) if out.len() < MAX_TAGS => out.push(t),
-            _ => *skipped += 1,
-        }
-    }
-    normalize_tags(&out).unwrap_or_default()
 }
 
 fn looks_like_set_code(s: &str) -> bool {
     (2..=6).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// Accepts "3", "3.0" and " 3 ".
-fn parse_int_loose(s: &str) -> i64 {
-    let s = s.trim();
-    s.parse().unwrap_or_else(|_| s.parse::<f64>().map_or(0, |f| f as i64))
-}
-
 #[cfg(test)]
 fn parse_price(s: &str) -> f64 {
     try_price(s).unwrap_or(0.0)
-}
-
-/// A price in any common notation; `None` if it can't be read (or is negative).
-fn try_price(s: &str) -> Option<f64> {
-    let mut s = s.to_string();
-    for sym in ["$", "€", "£", "USD", "EUR"] {
-        s = s.replace(sym, "");
-    }
-    let s = s.trim();
-    let s = if s.contains(',') && !s.contains('.') { s.replace(',', ".") } else { s.replace(',', "") }; // European decimal comma
-    s.trim().parse::<f64>().ok().filter(|f| *f >= 0.0 && f.is_finite())
-}
-
-const DATE_FORMATS: &[&str] = &["%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y", "%m/%d/%y", "%b %d, %Y", "%d %b %Y"];
-const DATETIME_FORMATS: &[&str] = &["%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M:%S%.fZ"];
-
-/// Converts common export date formats to `YYYY-MM-DD`; anything else gives "".
-fn parse_date(s: &str) -> String {
-    let s = s.trim();
-    if s.is_empty() {
-        return String::new();
-    }
-    let fmt = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
-    if let Some(d) = DATE_FORMATS.iter().find_map(|f| NaiveDate::parse_from_str(s, f).ok()) {
-        // "%m/%d/%Y" also reads two-digit years as the first century; those are "%y".
-        if d.year_ce().1 >= 100 || !s.contains('/') {
-            return fmt(d);
-        }
-    }
-    if let Ok(d) = NaiveDate::parse_from_str(s, "%m/%d/%y") {
-        return fmt(d);
-    }
-    if let Some(d) = DATETIME_FORMATS.iter().find_map(|f| NaiveDateTime::parse_from_str(s, f).ok()) {
-        return fmt(d.date());
-    }
-    if let Ok(d) = DateTime::parse_from_rfc3339(s) {
-        return fmt(d.date_naive());
-    }
-    // e.g. "2018-08-08 00:00:00 UTC"
-    s.get(..10).and_then(|p| NaiveDate::parse_from_str(p, "%Y-%m-%d").ok()).map(fmt).unwrap_or_default()
 }
 
 #[cfg(test)]
