@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::{Map, Value, json};
+use tcgbinder_core::csv_import::normalize_name;
 
 use super::Row;
 use crate::scryfall::{self, COLLECTION_BATCH_SIZE, Client};
@@ -344,35 +345,6 @@ pub fn names_match(row_name: &str, card: &scryfall::Card) -> bool {
     let mut names = vec![normalize_name(&card.name), normalize_name(front_face(&card.name))];
     names.extend(card.card_faces.iter().map(|f| normalize_name(&f.name)));
     [normalize_name(row_name), normalize_name(&clean_card_name(row_name))].iter().any(|want| names.contains(want))
-}
-
-/// Folds common accents to their plain letter.
-fn fold_accent(c: char) -> &'static str {
-    match c {
-        'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' => "a",
-        'é' | 'è' | 'ê' | 'ë' => "e",
-        'í' | 'ì' | 'î' | 'ï' => "i",
-        'ó' | 'ò' | 'ô' | 'ö' | 'õ' => "o",
-        'ú' | 'ù' | 'û' | 'ü' => "u",
-        'ñ' => "n",
-        'ç' => "c",
-        'æ' => "ae",
-        'œ' => "oe",
-        _ => "",
-    }
-}
-
-/// Keeps only lowercase letters and digits, with common accents folded.
-pub fn normalize_name(s: &str) -> String {
-    let mut out = String::new();
-    for c in s.to_lowercase().chars() {
-        match fold_accent(c) {
-            "" if c.is_alphanumeric() => out.push(c),
-            "" => {}
-            folded => out.push_str(folded),
-        }
-    }
-    out
 }
 
 #[cfg(test)]

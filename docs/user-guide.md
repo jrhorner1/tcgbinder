@@ -23,8 +23,8 @@ Holo** and **1st Edition**), and **Type** and **Category** filters and statistic
 Prices are TCGplayer's, which TCGdex carries; TCGdex has them only card by card, so the
 daily price refresh takes a few minutes for a large collection, and a card added from
 a search is priced as it's added. Pokémon TCG Pocket's digital cards are left out.
-For now Pokémon has no price history to load, no card scanning and no import from
-other apps; its value chart starts the day you add cards.
+For now Pokémon has no price history to load and no card scanning; its value chart
+starts the day you add cards.
 
 ## Home
 
@@ -492,8 +492,8 @@ filter box searches names, sets, numbers and tags, not rules text.)
 
 The Tools page works on the selected game:
 - **Import…:** CSV exports from EchoMTG, ManaBox, Moxfield, Deckbox, TCGplayer,
-  Dragon Shield, Archidekt and others, this app's own CSV, or a collection `.json`
-  exported from this app.
+  Dragon Shield, Archidekt and others (for Pokémon: Collectr, the TCGplayer app and
+  others), this app's own CSV, or a collection `.json` exported from this app.
   Cards you already own gain the imported purchases. See **Importing** below.
 - **Export…:** asks which kind of file, then saves the whole collection. The desktop
   app asks where to save it (starting in your Downloads folder); the iPhone app saves
@@ -540,6 +540,15 @@ Files with separate regular and foil quantity columns ("Reg Qty" and "Foil Qty")
 import as non-foil and foil copies. EchoMTG's export lists one copy per row; its
 foil, condition, language, price acquired and date acquired columns are all
 imported.
+
+**Pokémon** files are matched on TCGdex by set, collector number and name, so a CSV
+needs at least a name column, and set and number columns to tell printings apart.
+- A row is never guessed: when the name fits several cards and the set or number
+  doesn't settle which, it's listed with the unmatched rows, with the reason.
+- Only English cards are imported; rows in other languages are listed as unmatched.
+- Rows for other games (Collectr keeps several in one file) are left out, with a note.
+- A graded card keeps its grade as a tag, e.g. "PSA 9".
+- Pasted card lists aren't read for Pokémon yet.
 
 ## Settings
 

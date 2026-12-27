@@ -2,6 +2,7 @@
 //! TCGplayer's prices (which TCGdex carries on each card). Pokémon TCG Pocket, the
 //! digital game, is left out.
 
+mod importer;
 pub mod tcgdex;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -203,7 +204,7 @@ fn from_tcgdex(c: &tcgdex::Card, sets: &Sets) -> Card {
     if finishes.is_empty() {
         finishes.push(NORMAL.into());
     }
-    finishes.sort_by_key(|f| [NORMAL, HOLO, REVERSE, FIRST_EDITION].iter().position(|x| x == f));
+    sort_finishes(&mut finishes);
     let mut card = Card {
         id: c.id.clone(),
         name: c.name.clone(),
@@ -230,6 +231,11 @@ fn from_tcgdex(c: &tcgdex::Card, sets: &Sets) -> Card {
     card.set_attr("illustrator", text(&c.illustrator));
     card.set_attr("tcgplayer_id", c.pricing.as_ref().and_then(tcgdex::Pricing::tcgplayer_id).map_or(Value::Null, Value::from));
     card
+}
+
+/// Puts finishes in the app's order.
+fn sort_finishes(finishes: &mut [String]) {
+    finishes.sort_by_key(|f| [NORMAL, HOLO, REVERSE, FIRST_EDITION].iter().position(|x| x == f));
 }
 
 /// The finishes a card's printings come in.
@@ -431,8 +437,10 @@ impl Game for Pokemon {
             .collect())
     }
 
-    fn import(&self, _data: &[u8], _progress: Progress) -> Result<(Vec<Card>, ImportReport)> {
-        bail!("importing Pokémon cards from another app's file isn't supported yet")
+    /// Reads another app's CSV export and matches its rows to TCGdex's cards, a set at a
+    /// time. The cards carry no prices: they're priced once they're saved.
+    fn import(&self, data: &[u8], progress: Progress) -> Result<(Vec<Card>, ImportReport)> {
+        importer::import(self, data, progress)
     }
 
     /// Every printing with exactly the card's name, newest first.

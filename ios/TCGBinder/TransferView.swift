@@ -20,7 +20,7 @@ struct TransferView: View {
         Button("Choose a file…") { picking = true }
         if !model.words.listExample.isEmpty { Button("Paste a list of cards…") { pasting = true } }
       } header: { Text("Import") } footer: {
-        Text("A CSV from another collection app (Manabox, Moxfield, Deckbox, EchoMTG…), a card list, or a TCG Binder collection file. You'll see what was found before anything is added.")
+        Text("A CSV from another collection app (Manabox, Moxfield, Deckbox, EchoMTG; Collectr or TCGplayer for Pokémon…), a card list, or a TCG Binder collection file. You'll see what was found before anything is added.")
       }
       Section {
         Button("Collection file") { Task { await export("json") } }

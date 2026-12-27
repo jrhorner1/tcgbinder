@@ -20,7 +20,7 @@ crates/core            game-neutral: cards and their copies (collection/), the c
                        folder (datafolder.rs), single-instance lock
 crates/mtg             Magic: Scryfall catalog, CSV and card-list importer, MTGJSON price history,
                        scan matching
-crates/pokemon         Pokémon: the TCGdex catalog and its prices, the card back
+crates/pokemon         Pokémon: the TCGdex catalog and its prices, CSV importer, the card back
 crates/vision          Apple's Vision framework reading text off a card photo (Objective-C)
 ```
 

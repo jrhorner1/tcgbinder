@@ -76,3 +76,20 @@ fn browsing_a_set() {
     let numbers: Vec<&str> = page["cards"].as_array().unwrap().iter().map(|c| c["collector_number"].as_str().unwrap()).collect();
     assert_eq!(numbers.len(), 3, "{numbers:?}");
 }
+
+#[test]
+fn importing_a_collectr_export() {
+    let (api, _f, _srv, _dir) = two_games();
+    let csv = include_bytes!("../../../pokemon/tests/collectr-export.txt").to_vec();
+    let resp = api.handle(&request("POST", "/api/games/pokemon/import?preview=1", csv));
+    assert_eq!(resp.status(), 200);
+    let p: Value = serde_json::from_slice(resp.body()).unwrap();
+    assert_eq!((p["format"].as_str(), p["copies"].as_i64(), p["cards"].as_i64()), (Some("Collectr"), Some(7), Some(3)));
+    assert_eq!(p["unmatched"].as_array().unwrap().len(), 2);
+    assert_eq!(get(&api, "/api/games/pokemon/cards")["cards"], json!([]), "a preview saves nothing");
+
+    let (status, r) = call(&api, "POST", "/api/games/pokemon/import/commit", Some(json!({ "token": p["token"] })));
+    assert_eq!((status, r["cards"].as_i64()), (200, Some(7)), "{r}");
+    let owned = &get(&api, "/api/games/pokemon/card?key=sv03.5-001")["card"];
+    assert_eq!(owned["market"]["reverse-holofoil"], 0.8, "priced once imported");
+}

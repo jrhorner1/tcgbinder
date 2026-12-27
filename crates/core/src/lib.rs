@@ -6,6 +6,7 @@
 //! `tcgbinder-mtg` crate.
 
 pub mod collection;
+pub mod csv_import;
 pub mod datadir;
 pub mod datafolder;
 pub mod dates;
