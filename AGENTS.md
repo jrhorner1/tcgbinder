@@ -34,8 +34,8 @@ cargo test --workspace --locked                   # all tests; offline, using fa
 Run them in this order before committing. CI (`.github/workflows/ci.yml`) also runs:
 - the tests on Linux, macOS and Windows;
 - `cargo build -p tcgbinder --locked`;
-- `cargo build -p tcgbinder-ffi --lib` for `aarch64-apple-ios` and `aarch64-apple-ios-sim`
-  (the Rust core the iPhone app links).
+- the iPhone app, on macOS: the Rust core for the phone (`ios/scripts/build-rust.sh`), then
+  the whole SwiftUI app for the simulator with XcodeGen and `xcodebuild`, unsigned.
 
 ### One test
 
