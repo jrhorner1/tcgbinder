@@ -1,6 +1,6 @@
 # Checks every pull request and every push to main: formatting, clippy, the UI (its
-# types and that it builds), the tests on Linux, macOS and Windows, and that the iPhone
-# app compiles.
+# types and that it builds), the tests on Linux, macOS and Windows, and that the whole
+# iPhone app (the Rust core and the SwiftUI app) compiles.
 name: CI
 
 on:
@@ -77,7 +77,20 @@ jobs:
         with:
           targets: aarch64-apple-ios, aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
-      - name: Build the Rust core for the iPhone app (crates/ffi)
-        run: |
-          cargo build -p tcgbinder-ffi --lib --locked --target aarch64-apple-ios-sim
-          cargo build -p tcgbinder-ffi --lib --locked --target aarch64-apple-ios
+      - name: Build the Rust core for iPhone (crates/ffi)
+        run: ios/scripts/build-rust.sh --locked
+      - name: Install XcodeGen
+        run: brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen
+      # Builds the Rust core for the simulator too, through the project's build script.
+      - name: Build the app for the simulator, unsigned
+        run: >-
+          xcodebuild build -quiet
+          -project ios/TCGBinder.xcodeproj -scheme TCGBinder -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath ios/build
+          CODE_SIGNING_ALLOWED=NO

@@ -407,4 +407,4 @@ check the browser's console shows no errors.
 
 CI (`.github/workflows/ci.yml`) runs the same checks on every pull request: the
 formatting check, clippy, the UI's check and build, the tests on Linux, macOS and Windows, a
-build of the app, and a check that the iPhone app compiles.
+build of the app, and a build of the whole iPhone app for the simulator.

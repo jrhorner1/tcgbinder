@@ -130,7 +130,8 @@ GitHub Actions run two workflows:
 
 - **CI** (`.github/workflows/ci.yml`), on every pull request and push to `main`:
   rustfmt, clippy (warnings are errors), the UI (`npm run check` and a build), the
-  tests on Linux, macOS and Windows, and a build of the iPhone app's Rust library.
+  tests on Linux, macOS and Windows, and a build of the whole iPhone app for the
+  simulator (unsigned).
 - **Release** (`.github/workflows/release.yml`), on a version tag: builds the
   installers with Tauri on each platform's own runner and publishes a GitHub release
   with `SHA256SUMS.txt`. The installers are named like:
