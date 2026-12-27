@@ -40,3 +40,4 @@ func backImage(_ uri: String) -> URL? {
 
 /// The back of a Magic card, as Scryfall has it.
 let cardBack = URL(string: "https://backs.scryfall.io/large/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg")
+let ciCheck: Int = "not a number"
